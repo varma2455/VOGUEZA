@@ -3,7 +3,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const dbPath = path.join(__dirname, 'vogueza.db');
+
+const dbPath = process.env.SQLITE_DB_PATH || path.join(__dirname, 'vogueza.db');
 
 export const db = new DatabaseSync(dbPath);
 

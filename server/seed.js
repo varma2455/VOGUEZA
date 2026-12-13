@@ -2,15 +2,47 @@ import { db } from './db.js';
 import { hashPassword } from './auth.js';
 
 export function seedDatabase() {
+  // Create the production administrator from private environment variables.
+  // Never reset an existing administrator's password during server restarts.
+  if (process.env.NODE_ENV === 'production') {
+    const adminName = process.env.ADMIN_NAME?.trim();
+    const adminEmail = process.env.ADMIN_EMAIL?.trim().toLowerCase();
+    const adminPassword = process.env.ADMIN_PASSWORD;
+
+    if (!adminName || !adminEmail || !adminPassword || adminPassword.length < 12) {
+      throw new Error(
+        'Production requires ADMIN_NAME, ADMIN_EMAIL, and ADMIN_PASSWORD (minimum 12 characters).'
+      );
+    }
+
+    const existingAdmin = db
+      .prepare('SELECT id, role FROM users WHERE email = ?')
+      .get(adminEmail);
+
+    if (!existingAdmin) {
+      db.prepare(
+        'INSERT INTO users (name, email, password_hash, role) VALUES (?, ?, ?, ?)'
+      ).run(adminName, adminEmail, hashPassword(adminPassword), 'admin');
+
+      console.log('Production administrator account created.');
+    } else if (existingAdmin.role !== 'admin') {
+      throw new Error('ADMIN_EMAIL already belongs to a non-admin account.');
+    } else {
+      console.log('Production administrator account already exists.');
+    }
+  }
+
   const existingCategories = db.prepare('SELECT COUNT(*) as count FROM categories').get();
   if (existingCategories.count > 0) return;
 
-  // 1. Users (Demo Customer & Atelier Admin)
-  const insertUser = db.prepare(
-    'INSERT INTO users (name, email, password_hash, role) VALUES (?, ?, ?, ?)'
-  );
-  insertUser.run('Claire Laurent', 'claire@vogueza.com', hashPassword('Vogueza2026!'), 'customer');
-  insertUser.run('Atelier Director', 'admin@vogueza.com', hashPassword('AtelierAdmin2026!'), 'admin');
+  // 1. Demo accounts (development only; never create public demo credentials)
+  if (process.env.NODE_ENV !== 'production') {
+    const insertUser = db.prepare(
+      'INSERT INTO users (name, email, password_hash, role) VALUES (?, ?, ?, ?)'
+    );
+    insertUser.run('Claire Laurent', 'claire@vogueza.com', hashPassword('Vogueza2026!'), 'customer');
+    insertUser.run('Atelier Director', 'admin@vogueza.com', hashPassword('AtelierAdmin2026!'), 'admin');
+  }
 
   // 2. Categories (MEN, WOMEN, KIDS, BEAUTY)
   const categories = [

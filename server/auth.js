@@ -1,6 +1,12 @@
 import crypto from 'node:crypto';
 
-const JWT_SECRET = process.env.VOGUEZA_SECRET || 'vogueza-atelier-editorial-secret-2026';
+const JWT_SECRET =
+  process.env.VOGUEZA_SECRET ||
+  (process.env.NODE_ENV === 'production' ? undefined : 'vogueza-atelier-editorial-secret-2026');
+
+if (!JWT_SECRET) {
+  throw new Error('VOGUEZA_SECRET environment variable is required in production.');
+}
 
 export function hashPassword(password) {
   const salt = crypto.randomBytes(16).toString('hex');
