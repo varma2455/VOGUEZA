@@ -20,11 +20,14 @@ export default function Shop() {
 
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [reloadTick, setReloadTick] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
     async function load() {
       setLoading(true);
+      setError('');
       try {
         const params = new URLSearchParams();
         if (activeCategory !== 'all') params.set('category', activeCategory);
@@ -34,9 +37,10 @@ export default function Shop() {
         if (activeSize !== 'all') params.set('size', activeSize);
         params.set('sort', sort);
         const data = await apiRequest(`/products?${params.toString()}`);
-        if (!cancelled) setProducts(data);
+        if (!cancelled) setProducts(Array.isArray(data) ? data : []);
       } catch (err) {
-        console.error(err);
+        console.error('Shop load error:', err);
+        if (!cancelled) setError(err.message || 'Unable to load archive pieces.');
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -45,7 +49,7 @@ export default function Shop() {
     return () => {
       cancelled = true;
     };
-  }, [activeCategory, activeCollection, activeTag, searchQuery, sort, activeSize, catalogVersion]);
+  }, [activeCategory, activeCollection, activeTag, searchQuery, sort, activeSize, catalogVersion, reloadTick]);
 
   const updateParam = (key, value) => {
     const next = new URLSearchParams(searchParams);
@@ -201,6 +205,21 @@ export default function Shop() {
               {Array.from({ length: 6 }).map((_, i) => (
                 <ProductSkeleton key={i} />
               ))}
+            </div>
+          ) : error ? (
+            <div style={{ textAlign: 'center', padding: '5rem 1rem', border: '1px solid var(--border-hairline)' }}>
+              <h2 className="display-heading" style={{ fontSize: '2rem' }}>
+                Unable to load catalog pieces
+              </h2>
+              <p style={{ color: 'var(--ink-muted)', marginTop: '0.5rem' }}>{error}</p>
+              <button
+                type="button"
+                className="btn btn-dark"
+                style={{ marginTop: '1.25rem' }}
+                onClick={() => setReloadTick((t) => t + 1)}
+              >
+                Retry Request
+              </button>
             </div>
           ) : products.length === 0 ? (
             <div style={{ textAlign: 'center', padding: '5rem 1rem', border: '1px solid var(--border-hairline)' }}>

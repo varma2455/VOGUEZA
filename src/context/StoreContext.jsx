@@ -7,6 +7,8 @@ export function StoreProvider({ children }) {
   const [user, setUser] = useState(null);
   const [categories, setCategories] = useState([]);
   const [collections, setCollections] = useState([]);
+  const [catalogLoading, setCatalogLoading] = useState(true);
+  const [catalogError, setCatalogError] = useState('');
   const [cart, setCart] = useState({ items: [], subtotal: 0, count: 0 });
   const [wishlist, setWishlist] = useState([]);
   const [recentlyViewed, setRecentlyViewed] = useState([]);
@@ -40,13 +42,15 @@ export function StoreProvider({ children }) {
   }, []);
 
   const loadBootstrap = useCallback(async () => {
+    setCatalogLoading(true);
+    setCatalogError('');
     try {
       const [cats, cols] = await Promise.all([
         apiRequest('/categories'),
         apiRequest('/collections'),
       ]);
-      setCategories(cats);
-      setCollections(cols);
+      setCategories(Array.isArray(cats) ? cats : []);
+      setCollections(Array.isArray(cols) ? cols : []);
 
       if (getStoredToken()) {
         try {
@@ -60,6 +64,9 @@ export function StoreProvider({ children }) {
       await syncUserState();
     } catch (err) {
       console.error('Bootstrap error:', err);
+      setCatalogError(err.message || 'Unable to reach VOGUEZA Atelier API.');
+    } finally {
+      setCatalogLoading(false);
     }
   }, [syncUserState]);
 
@@ -192,6 +199,9 @@ export function StoreProvider({ children }) {
         user,
         categories,
         collections,
+        catalogLoading,
+        catalogError,
+        retryBootstrap: loadBootstrap,
         cart,
         setCart,
         wishlist,

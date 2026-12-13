@@ -16,8 +16,34 @@ seedDatabase();
 
 const app = express();
 const PORT = process.env.PORT || 5001;
+const isProduction = process.env.NODE_ENV === 'production';
 
-app.use(cors());
+const devOrigins = ['http://localhost:5173', 'http://127.0.0.1:5173', 'http://localhost:4173'];
+const defaultProdOrigins = ['https://vogueza.vercel.app'];
+const configuredOrigins = `${process.env.CORS_ORIGIN || ''},${process.env.FRONTEND_URL || ''}`
+  .split(',')
+  .map((o) => o.trim().replace(/\/+$/, ''))
+  .filter(Boolean);
+
+const allowedOrigins = isProduction
+  ? [...new Set([...defaultProdOrigins, ...configuredOrigins])]
+  : [...new Set([...devOrigins, ...defaultProdOrigins, ...configuredOrigins])];
+
+app.use(
+  cors({
+    origin(origin, callback) {
+      // Allow server-to-server, curl, and same-origin requests without an Origin header
+      if (!origin) return callback(null, true);
+      const normalizedOrigin = origin.replace(/\/+$/, '');
+      if (allowedOrigins.includes(normalizedOrigin)) {
+        return callback(null, true);
+      }
+      return callback(new Error(`CORS policy blocked origin: ${origin}`));
+    },
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'x-session-id'],
+  })
+);
 app.use(express.json());
 app.use(optionalAuth);
 

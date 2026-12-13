@@ -93,20 +93,37 @@ const IG_LOOKBOOK = [
 ];
 
 export default function Home() {
-  const { categories, collections, recentlyViewed, showToast, catalogVersion } = useStore();
+  const {
+    categories,
+    collections,
+    catalogLoading,
+    catalogError,
+    retryBootstrap,
+    recentlyViewed,
+    showToast,
+    catalogVersion,
+  } = useStore();
 
   const [heroIdx, setHeroIdx] = useState(0);
   const [activeFilter, setActiveFilter] = useState('all');
   const [sortBy, setSortBy] = useState('featured');
   const [products, setProducts] = useState([]);
   const [loadingProducts, setLoadingProducts] = useState(true);
+  const [productsError, setProductsError] = useState('');
+  const [reloadTick, setReloadTick] = useState(0);
   const [newArrivals, setNewArrivals] = useState([]);
   const [recommendations, setRecommendations] = useState([]);
   const [testimonials, setTestimonials] = useState([]);
   const [copiedCode, setCopiedCode] = useState('');
   const [newsletterEmail, setNewsletterEmail] = useState('');
 
-  useScrollReveal([products.length, categories.length, collections.length, testimonials.length]);
+  useScrollReveal([
+    loadingProducts,
+    products.length,
+    categories.length,
+    collections.length,
+    testimonials.length,
+  ]);
 
   useEffect(() => {
     const timer = setInterval(() => {
@@ -119,6 +136,7 @@ export default function Home() {
     let cancelled = false;
     async function fetchTrending() {
       setLoadingProducts(true);
+      setProductsError('');
       try {
         const params = new URLSearchParams();
         if (['women', 'men', 'kids', 'beauty'].includes(activeFilter)) {
@@ -131,9 +149,10 @@ export default function Home() {
         params.set('sort', sortBy);
         params.set('limit', '8');
         const data = await apiRequest(`/products?${params.toString()}`);
-        if (!cancelled) setProducts(data);
+        if (!cancelled) setProducts(Array.isArray(data) ? data : []);
       } catch (err) {
-        console.error(err);
+        console.error('Trending fetch error:', err);
+        if (!cancelled) setProductsError(err.message || 'Unable to load trending pieces.');
       } finally {
         if (!cancelled) setLoadingProducts(false);
       }
@@ -142,7 +161,7 @@ export default function Home() {
     return () => {
       cancelled = true;
     };
-  }, [activeFilter, sortBy, catalogVersion]);
+  }, [activeFilter, sortBy, catalogVersion, reloadTick]);
 
   useEffect(() => {
     async function loadEditorialData() {
@@ -288,22 +307,54 @@ export default function Home() {
             </Link>
           </div>
 
-          <div className="category-asymmetric-grid reveal">
-            {categories.map((cat, idx) => (
-              <Link key={cat.slug} to={`/shop/${cat.slug}`} className={`cat-tile cat-tile-${idx}`}>
-                <img src={cat.image} alt={cat.name} loading="lazy" />
-                <div className="cat-overlay">
-                  <span style={{ fontSize: '0.68rem', letterSpacing: '0.2em', opacity: 0.82, marginBottom: '0.35rem' }}>
-                    {cat.subtitle.toUpperCase()} · {cat.productCount} PIECES
-                  </span>
-                  <h3 className="cat-name">{cat.name}</h3>
-                  <span className="cat-link">
-                    Explore Collection <ArrowRight size={13} />
-                  </span>
-                </div>
-              </Link>
-            ))}
-          </div>
+          {catalogLoading && categories.length === 0 ? (
+            <div className="category-asymmetric-grid" aria-busy="true">
+              <div className="cat-tile cat-tile-0 skeleton" />
+              <div className="cat-tile cat-tile-1 skeleton" />
+              <div className="cat-tile cat-tile-2 skeleton" />
+              <div className="cat-tile cat-tile-3 skeleton" />
+            </div>
+          ) : catalogError && categories.length === 0 ? (
+            <div style={{ textAlign: 'center', padding: '3.5rem 1rem', border: '1px solid var(--border-hairline)' }}>
+              <p className="display-heading" style={{ fontSize: '1.65rem' }}>
+                Unable to load categories from the Atelier API.
+              </p>
+              <p style={{ color: 'var(--ink-muted)', fontSize: '0.88rem', marginTop: '0.45rem' }}>
+                {catalogError}
+              </p>
+              <button
+                type="button"
+                className="btn btn-outline-dark"
+                style={{ marginTop: '1.1rem' }}
+                onClick={retryBootstrap}
+              >
+                Retry Loading Categories
+              </button>
+            </div>
+          ) : categories.length === 0 ? (
+            <div style={{ textAlign: 'center', padding: '3.5rem 1rem', border: '1px solid var(--border-hairline)' }}>
+              <p className="display-heading" style={{ fontSize: '1.65rem' }}>
+                No departments currently published.
+              </p>
+            </div>
+          ) : (
+            <div className="category-asymmetric-grid">
+              {categories.map((cat, idx) => (
+                <Link key={cat.slug} to={`/shop/${cat.slug}`} className={`cat-tile cat-tile-${idx}`}>
+                  <img src={cat.image} alt={cat.name} loading="lazy" />
+                  <div className="cat-overlay">
+                    <span style={{ fontSize: '0.68rem', letterSpacing: '0.2em', opacity: 0.82, marginBottom: '0.35rem' }}>
+                      {cat.subtitle.toUpperCase()} · {cat.productCount} PIECES
+                    </span>
+                    <h3 className="cat-name">{cat.name}</h3>
+                    <span className="cat-link">
+                      Explore Collection <ArrowRight size={13} />
+                    </span>
+                  </div>
+                </Link>
+              ))}
+            </div>
+          )}
         </div>
       </section>
 
@@ -358,6 +409,23 @@ export default function Home() {
                 <ProductSkeleton key={i} />
               ))}
             </div>
+          ) : productsError ? (
+            <div style={{ textAlign: 'center', padding: '4rem 1rem', border: '1px solid var(--border-hairline)' }}>
+              <p className="display-heading" style={{ fontSize: '1.8rem' }}>
+                Unable to load trending pieces.
+              </p>
+              <p style={{ color: 'var(--ink-muted)', fontSize: '0.88rem', marginTop: '0.45rem' }}>
+                {productsError}
+              </p>
+              <button
+                type="button"
+                className="btn btn-outline-dark"
+                style={{ marginTop: '1.1rem' }}
+                onClick={() => setReloadTick((t) => t + 1)}
+              >
+                Retry Request
+              </button>
+            </div>
           ) : products.length === 0 ? (
             <div style={{ textAlign: 'center', padding: '4rem 1rem', border: '1px solid var(--border-hairline)' }}>
               <p className="display-heading" style={{ fontSize: '1.8rem' }}>
@@ -373,7 +441,7 @@ export default function Home() {
               </button>
             </div>
           ) : (
-            <div className="product-grid reveal">
+            <div className="product-grid">
               {products.map((product) => (
                 <ProductCard key={product.id} product={product} />
               ))}

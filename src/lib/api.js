@@ -1,5 +1,14 @@
 const SESSION_KEY = 'vogueza_session_id';
 const TOKEN_KEY = 'vogueza_auth_token';
+const DEFAULT_PROD_API_URL = 'https://vogueza-backend.onrender.com';
+
+const rawApiUrl = (
+  import.meta.env.VITE_API_URL ||
+  (import.meta.env.PROD ? DEFAULT_PROD_API_URL : '')
+).trim();
+
+const normalizedBaseUrl = rawApiUrl.replace(/\/+$/, '').replace(/\/api$/i, '');
+export const API_BASE_URL = normalizedBaseUrl ? `${normalizedBaseUrl}/api` : '/api';
 
 export function getSessionId() {
   let id = localStorage.getItem(SESSION_KEY);
@@ -21,6 +30,7 @@ export function setStoredToken(token) {
 
 export async function apiRequest(path, options = {}) {
   const token = getStoredToken();
+  const normalizedPath = path.startsWith('/') ? path : `/${path}`;
   const headers = {
     'Content-Type': 'application/json',
     'x-session-id': getSessionId(),
@@ -28,7 +38,7 @@ export async function apiRequest(path, options = {}) {
     ...(options.headers || {}),
   };
 
-  const res = await fetch(`/api${path}`, {
+  const res = await fetch(`${API_BASE_URL}${normalizedPath}`, {
     ...options,
     headers,
   });
