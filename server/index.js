@@ -1,6 +1,6 @@
 import express from 'express';
 import cors from 'cors';
-import { db, parseJson } from './db.js';
+import { db, parseJson, ORDER_STAGES, TERMINAL_ORDER_STAGE } from './db.js';
 import { seedDatabase } from './seed.js';
 import {
   hashPassword,
@@ -106,6 +106,7 @@ function mergeGuestDataToUser(guestSessionId, userId) {
     }
   }
   db.prepare('DELETE FROM cart_items WHERE owner_key = ?').run(guestKey);
+  db.prepare('UPDATE orders SET owner_key = ? WHERE owner_key = ?').run(userKey, guestKey);
 }
 
 app.get('/api/health', (_req, res) => {
@@ -354,9 +355,19 @@ app.post('/api/auth/register', (req, res) => {
     .prepare('INSERT INTO users (name, email, password_hash, role) VALUES (?, ?, ?, ?)')
     .run(name.trim(), normalizedEmail, hashPassword(password), 'customer');
 
-  const user = { id: Number(info.lastInsertRowid), name: name.trim(), email: normalizedEmail, role: 'customer' };
+  const row = db
+    .prepare('SELECT id, name, email, role, shipping_address_json, created_at FROM users WHERE id = ?')
+    .get(Number(info.lastInsertRowid));
+  const user = {
+    id: row.id,
+    name: row.name,
+    email: row.email,
+    role: row.role,
+    createdAt: row.created_at,
+    shippingAddress: null,
+  };
   mergeGuestDataToUser(req.headers['x-session-id'], user.id);
-  const token = signToken(user);
+  const token = signToken({ id: user.id, name: user.name, email: user.email, role: user.role });
   res.status(201).json({ token, user });
 });
 
@@ -367,16 +378,82 @@ app.post('/api/auth/login', (req, res) => {
   if (!row || !verifyPassword(String(password || ''), row.password_hash)) {
     return res.status(401).json({ error: 'Invalid email or password.' });
   }
-  const user = { id: row.id, name: row.name, email: row.email, role: row.role };
+  const user = {
+    id: row.id,
+    name: row.name,
+    email: row.email,
+    role: row.role,
+    createdAt: row.created_at,
+    shippingAddress: parseJson(row.shipping_address_json, null),
+  };
   mergeGuestDataToUser(req.headers['x-session-id'], user.id);
-  const token = signToken(user);
+  const token = signToken({ id: row.id, name: row.name, email: row.email, role: row.role });
   res.json({ token, user });
 });
 
 app.get('/api/auth/me', requireAuth, (req, res) => {
-  const row = db.prepare('SELECT id, name, email, role, created_at FROM users WHERE id = ?').get(req.user.id);
+  const row = db
+    .prepare('SELECT id, name, email, role, shipping_address_json, created_at FROM users WHERE id = ?')
+    .get(req.user.id);
   if (!row) return res.status(404).json({ error: 'User not found' });
-  res.json({ user: row });
+  res.json({
+    user: {
+      id: row.id,
+      name: row.name,
+      email: row.email,
+      role: row.role,
+      created_at: row.created_at,
+      createdAt: row.created_at,
+      shippingAddress: parseJson(row.shipping_address_json, null),
+    },
+  });
+});
+
+app.patch('/api/auth/me', requireAuth, (req, res) => {
+  const row = db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.id);
+  if (!row) return res.status(404).json({ error: 'User not found.' });
+
+  const nextName = req.body.name !== undefined ? String(req.body.name).trim() : row.name;
+  if (!nextName) {
+    return res.status(400).json({ error: 'Name cannot be empty.' });
+  }
+
+  let nextAddressJson = row.shipping_address_json;
+  if (req.body.shippingAddress !== undefined) {
+    if (req.body.shippingAddress === null) {
+      nextAddressJson = null;
+    } else if (typeof req.body.shippingAddress === 'object') {
+      const a = req.body.shippingAddress;
+      nextAddressJson = JSON.stringify({
+        address: String(a.address || '').trim(),
+        city: String(a.city || '').trim(),
+        postalCode: String(a.postalCode || '').trim(),
+        country: String(a.country || '').trim(),
+      });
+    }
+  }
+
+  db.prepare('UPDATE users SET name = ?, shipping_address_json = ? WHERE id = ?').run(
+    nextName,
+    nextAddressJson,
+    row.id
+  );
+
+  const updated = db
+    .prepare('SELECT id, name, email, role, shipping_address_json, created_at FROM users WHERE id = ?')
+    .get(row.id);
+
+  const user = {
+    id: updated.id,
+    name: updated.name,
+    email: updated.email,
+    role: updated.role,
+    created_at: updated.created_at,
+    createdAt: updated.created_at,
+    shippingAddress: parseJson(updated.shipping_address_json, null),
+  };
+  const token = signToken({ id: user.id, name: user.name, email: user.email, role: user.role });
+  res.json({ user, token });
 });
 
 // Wishlist routes
@@ -517,6 +594,56 @@ app.post('/api/cart/apply-coupon', (req, res) => {
 });
 
 // Orders & Checkout
+function getOrderEvents(orderRow) {
+  const events = db
+    .prepare('SELECT id, order_id, stage, location, note, created_at FROM order_events WHERE order_id = ? ORDER BY id ASC')
+    .all(orderRow.id);
+
+  if (events.length === 0) {
+    return [
+      {
+        id: 0,
+        orderId: orderRow.id,
+        stage: orderRow.status || 'Atelier Processing',
+        location: 'VOGUEZA Atelier',
+        note: 'Order status recorded.',
+        createdAt: orderRow.created_at,
+      },
+    ];
+  }
+
+  return events.map((ev) => ({
+    id: ev.id,
+    orderId: ev.order_id,
+    stage: ev.stage,
+    location: ev.location,
+    note: ev.note,
+    createdAt: ev.created_at,
+  }));
+}
+
+function formatOrder(o) {
+  return {
+    id: o.id,
+    orderNumber: o.order_number,
+    customerName: o.customer_name,
+    customerEmail: o.customer_email,
+    shippingAddress: parseJson(o.shipping_address_json, {}),
+    items: parseJson(o.items_json, []),
+    subtotal: o.subtotal,
+    discount: o.discount,
+    couponCode: o.coupon_code,
+    total: o.total,
+    status: o.status,
+    courier: o.courier || null,
+    trackingNumber: o.tracking_number || null,
+    trackingUrl: o.tracking_url || null,
+    estimatedDelivery: o.estimated_delivery || null,
+    events: getOrderEvents(o),
+    createdAt: o.created_at,
+  };
+}
+
 app.post('/api/orders', (req, res) => {
   const ownerKey = getOwnerKey(req);
   const { customerName, customerEmail, shippingAddress, couponCode } = req.body;
@@ -541,63 +668,132 @@ app.post('/api/orders', (req, res) => {
 
   const total = Math.max(0, cart.subtotal - discount);
   const orderNumber = `VGZ-${Date.now().toString().slice(-6)}`;
+  const etaDate = new Date(Date.now() + 5 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
 
-  db.prepare(
-    `INSERT INTO orders (
-      order_number, owner_key, customer_name, customer_email,
-      shipping_address_json, items_json, subtotal, discount, coupon_code, total, status
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Atelier Processing')`
-  ).run(
-    orderNumber,
-    ownerKey,
-    customerName.trim(),
-    customerEmail.trim(),
-    JSON.stringify(shippingAddress),
-    JSON.stringify(cart.items),
-    cart.subtotal,
-    discount,
-    appliedCode,
-    total
+  const info = db
+    .prepare(
+      `INSERT INTO orders (
+        order_number, owner_key, customer_name, customer_email,
+        shipping_address_json, items_json, subtotal, discount, coupon_code, total, status, estimated_delivery
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Atelier Processing', ?)`
+    )
+    .run(
+      orderNumber,
+      ownerKey,
+      customerName.trim(),
+      customerEmail.trim(),
+      JSON.stringify(shippingAddress),
+      JSON.stringify(cart.items),
+      cart.subtotal,
+      discount,
+      appliedCode,
+      total,
+      etaDate
+    );
+
+  const orderId = Number(info.lastInsertRowid);
+  const insertEvent = db.prepare(
+    'INSERT INTO order_events (order_id, stage, location, note) VALUES (?, ?, ?, ?)'
   );
+  insertEvent.run(orderId, 'Order Placed', 'VOGUEZA Online Atelier', 'Order confirmed and received.');
+  insertEvent.run(orderId, 'Atelier Processing', 'Milan Atelier', 'Garment inspection and preparation in progress.');
 
   db.prepare('DELETE FROM cart_items WHERE owner_key = ?').run(ownerKey);
 
-  res.status(201).json({
-    orderNumber,
-    subtotal: cart.subtotal,
-    discount,
-    couponCode: appliedCode,
-    total,
-    status: 'Atelier Processing',
-    items: cart.items,
-  });
+  const createdOrder = db.prepare('SELECT * FROM orders WHERE id = ?').get(orderId);
+  res.status(201).json(formatOrder(createdOrder));
 });
 
 app.get('/api/orders', (req, res) => {
   const ownerKey = getOwnerKey(req);
-  const { orderNumber } = req.query;
+  const { orderNumber, email } = req.query;
   let rows;
   if (orderNumber) {
-    rows = db.prepare('SELECT * FROM orders WHERE UPPER(order_number) = UPPER(?)').all(String(orderNumber).trim());
+    const cleanNum = String(orderNumber).trim();
+    const candidate = db.prepare('SELECT * FROM orders WHERE UPPER(order_number) = UPPER(?)').get(cleanNum);
+    if (!candidate) {
+      return res.json([]);
+    }
+    const ownsOrder =
+      candidate.owner_key === ownerKey ||
+      (req.user?.id && candidate.owner_key === `user:${req.user.id}`) ||
+      req.user?.role === 'admin';
+    const matchesEmail =
+      email &&
+      String(email).trim().toLowerCase() === String(candidate.customer_email || '').trim().toLowerCase();
+
+    if (!ownsOrder && !matchesEmail) {
+      return res.json([]);
+    }
+    rows = [candidate];
   } else {
     rows = db.prepare('SELECT * FROM orders WHERE owner_key = ? ORDER BY id DESC').all(ownerKey);
   }
-  res.json(
-    rows.map((o) => ({
-      id: o.id,
-      orderNumber: o.order_number,
-      customerName: o.customer_name,
-      customerEmail: o.customer_email,
-      shippingAddress: parseJson(o.shipping_address_json, {}),
-      items: parseJson(o.items_json, []),
-      subtotal: o.subtotal,
-      discount: o.discount,
-      couponCode: o.coupon_code,
-      total: o.total,
-      status: o.status,
-      createdAt: o.created_at,
-    }))
+  res.json(rows.map(formatOrder));
+});
+
+// Admin Order Management
+app.get('/api/admin/orders', requireAdmin, (_req, res) => {
+  const rows = db.prepare('SELECT * FROM orders ORDER BY id DESC').all();
+  res.json(rows.map(formatOrder));
+});
+
+app.patch('/api/admin/orders/:id/status', requireAdmin, (req, res) => {
+  const orderId = Number(req.params.id);
+  const existing = db.prepare('SELECT * FROM orders WHERE id = ?').get(orderId);
+  if (!existing) {
+    return res.status(404).json({ error: 'Order not found.' });
+  }
+
+  const stage = String(req.body.stage || '').trim();
+  const location = String(req.body.location || '').trim();
+  const note = String(req.body.note || '').trim();
+  const isAllowed = ORDER_STAGES.includes(stage) || stage === TERMINAL_ORDER_STAGE;
+  if (!isAllowed) {
+    return res.status(400).json({ error: `Invalid stage "${stage}".` });
+  }
+
+  if (existing.status === 'Delivered' || existing.status === TERMINAL_ORDER_STAGE) {
+    return res.status(400).json({ error: `Cannot modify an order already marked ${existing.status}.` });
+  }
+
+  if (stage !== TERMINAL_ORDER_STAGE) {
+    const currentIdx = ORDER_STAGES.indexOf(existing.status);
+    const nextIdx = ORDER_STAGES.indexOf(stage);
+    if (currentIdx !== -1 && nextIdx <= currentIdx) {
+      return res.status(400).json({
+        error: `Order stage can only move forward from "${existing.status}" (or to Cancelled).`,
+      });
+    }
+  }
+
+  db.prepare('INSERT INTO order_events (order_id, stage, location, note) VALUES (?, ?, ?, ?)').run(
+    orderId,
+    stage,
+    location || 'VOGUEZA Atelier',
+    note
   );
+
+  const nextCourier = req.body.courier !== undefined ? String(req.body.courier || '').trim() || null : existing.courier;
+  const nextTrackingNumber =
+    req.body.trackingNumber !== undefined
+      ? String(req.body.trackingNumber || '').trim() || null
+      : existing.tracking_number;
+  const nextTrackingUrl =
+    req.body.trackingUrl !== undefined
+      ? String(req.body.trackingUrl || '').trim() || null
+      : existing.tracking_url;
+  const nextEta =
+    req.body.estimatedDelivery !== undefined
+      ? String(req.body.estimatedDelivery || '').trim() || null
+      : existing.estimated_delivery;
+
+  db.prepare(
+    `UPDATE orders SET status = ?, courier = ?, tracking_number = ?, tracking_url = ?, estimated_delivery = ? WHERE id = ?`
+  ).run(stage, nextCourier, nextTrackingNumber, nextTrackingUrl, nextEta, orderId);
+
+  const updated = db.prepare('SELECT * FROM orders WHERE id = ?').get(orderId);
+  res.json(formatOrder(updated));
 });
 
 // Testimonials & Newsletter

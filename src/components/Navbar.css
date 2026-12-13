@@ -211,10 +211,34 @@
   justify-content: center;
   width: 34px;
   height: 34px;
-  transition: opacity 0.25s ease, transform 0.25s ease;
+  transition: opacity var(--dur-fast) ease, transform var(--dur-fast) var(--ease-luxury);
 }
 .icon-btn:hover {
   opacity: 0.72;
+}
+.icon-btn:active {
+  transform: scale(0.92);
+}
+
+.icon-btn.bag-bouncing {
+  animation: bagBounce 480ms var(--ease-spring);
+}
+
+.icon-btn.bag-bouncing .count-badge {
+  animation: badgePop 460ms var(--ease-spring);
+}
+
+@keyframes bagBounce {
+  0% { transform: scale(1); }
+  35% { transform: scale(1.24) translateY(-3px); }
+  65% { transform: scale(0.94); }
+  100% { transform: scale(1); }
+}
+
+@keyframes badgePop {
+  0% { transform: scale(0.75); }
+  50% { transform: scale(1.38); }
+  100% { transform: scale(1); }
 }
 
 .count-badge {

@@ -1,9 +1,11 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowRight,
   ChevronLeft,
   ChevronRight,
+  Pause,
+  Play,
   Copy,
   Check,
   Star,
@@ -13,17 +15,23 @@ import {
 import { apiRequest } from '../lib/api';
 import { useStore } from '../context/StoreContext';
 import { useScrollReveal } from '../hooks/useScrollReveal';
+import { handleMagneticMove, handleMagneticLeave } from '../lib/magnetic';
+import { prefersReducedMotion } from '../lib/flyToBag';
 import ProductCard, { ProductSkeleton } from '../components/ProductCard';
 import './Home.css';
+
+const HERO_SLIDE_DURATION_MS = 6500;
 
 const HERO_CAMPAIGNS = [
   {
     id: 1,
     eyebrow: 'AUTUMN / WINTER CAMPAIGN 2026',
     headline: 'STYLE IS AN ATTITUDE.',
+    lines: ['STYLE IS AN', 'ATTITUDE.'],
     description:
       'Discover a new expression of fashion. Explore architectural pieces that define your identity.',
-    image: '/images/hero-campaign-1.jpg',
+    imageBase: '/images/hero-campaign-1',
+    fallbackImage: '/images/hero-campaign-1.jpg',
     primaryCta: { label: 'SHOP THE COLLECTION', to: '/shop' },
     secondaryCta: { label: 'EXPLORE NOW', to: '/shop?tag=new' },
   },
@@ -31,9 +39,11 @@ const HERO_CAMPAIGNS = [
     id: 2,
     eyebrow: 'ATELIER ARCHIVE — EDITION 04',
     headline: 'SCULPTED IN SILENCE.',
+    lines: ['SCULPTED IN', 'SILENCE.'],
     description:
       'Double-faced cashmere, virgin melton wool, and effortless silhouettes tailored for modern permanence.',
-    image: '/images/hero-campaign-2.jpg',
+    imageBase: '/images/hero-campaign-2',
+    fallbackImage: '/images/hero-campaign-2.jpg',
     primaryCta: { label: 'SHOP WOMEN & MEN', to: '/shop/women' },
     secondaryCta: { label: 'VIEW NEW ARRIVALS', to: '/shop?tag=new' },
   },
@@ -41,9 +51,11 @@ const HERO_CAMPAIGNS = [
     id: 3,
     eyebrow: 'NOCTURNE CAPSULE DROP',
     headline: 'NOCTURNE TAILORING.',
+    lines: ['NOCTURNE', 'TAILORING.'],
     description:
       'Velvet precision, luminous silk, and sculpted gold accents crafted for life after dusk.',
-    image: '/images/hero-campaign-3.jpg',
+    imageBase: '/images/hero-campaign-3',
+    fallbackImage: '/images/hero-campaign-3.jpg',
     primaryCta: { label: 'SHOP EVENING EDIT', to: '/shop?collection=urban-luxe' },
     secondaryCta: { label: 'DISCOVER BEAUTY', to: '/shop/beauty' },
   },
@@ -105,6 +117,21 @@ export default function Home() {
   } = useStore();
 
   const [heroIdx, setHeroIdx] = useState(0);
+  const [heroCycleKey, setHeroCycleKey] = useState(0);
+  const [hasInteractedSlide, setHasInteractedSlide] = useState(false);
+  const [userPaused, setUserPaused] = useState(() => prefersReducedMotion());
+  const [heroHovered, setHeroHovered] = useState(false);
+  const [heroFocused, setHeroFocused] = useState(false);
+  const [tabHidden, setTabHidden] = useState(() =>
+    typeof document !== 'undefined' ? document.hidden : false
+  );
+  const [kenDoneIdx, setKenDoneIdx] = useState(null);
+  const [scrollCueHidden, setScrollCueHidden] = useState(false);
+
+  const remainingMsRef = useRef(HERO_SLIDE_DURATION_MS);
+  const timerStartedAtRef = useRef(Date.now());
+  const slideTimerRef = useRef(null);
+
   const [activeFilter, setActiveFilter] = useState('all');
   const [sortBy, setSortBy] = useState('featured');
   const [products, setProducts] = useState([]);
@@ -125,12 +152,54 @@ export default function Home() {
     testimonials.length,
   ]);
 
-  useEffect(() => {
-    const timer = setInterval(() => {
-      setHeroIdx((prev) => (prev + 1) % HERO_CAMPAIGNS.length);
-    }, 6500);
-    return () => clearInterval(timer);
+  const reducedMotion = prefersReducedMotion();
+  const isHeroPaused = userPaused || heroHovered || heroFocused || tabHidden || reducedMotion;
+
+  const goToSlide = useCallback((targetIdx) => {
+    const next = (targetIdx + HERO_CAMPAIGNS.length) % HERO_CAMPAIGNS.length;
+    remainingMsRef.current = HERO_SLIDE_DURATION_MS;
+    setHasInteractedSlide(true);
+    setKenDoneIdx(null);
+    setHeroIdx(next);
+    setHeroCycleKey((k) => k + 1);
   }, []);
+
+  // Pause when browser tab becomes hidden
+  useEffect(() => {
+    const onVisibility = () => setTabHidden(document.hidden);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => document.removeEventListener('visibilitychange', onVisibility);
+  }, []);
+
+  // Fade out scroll cue after ~80px scroll
+  useEffect(() => {
+    const onScroll = () => setScrollCueHidden(window.scrollY > 80);
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
+  // Single-source-of-truth hero timer synced with CSS progress bar
+  useEffect(() => {
+    clearTimeout(slideTimerRef.current);
+
+    if (isHeroPaused) {
+      return;
+    }
+
+    timerStartedAtRef.current = Date.now();
+    slideTimerRef.current = setTimeout(() => {
+      goToSlide(heroIdx + 1);
+    }, Math.max(50, remainingMsRef.current));
+
+    return () => {
+      clearTimeout(slideTimerRef.current);
+      if (timerStartedAtRef.current) {
+        const elapsed = Date.now() - timerStartedAtRef.current;
+        remainingMsRef.current = Math.max(0, remainingMsRef.current - elapsed);
+      }
+    };
+  }, [heroIdx, heroCycleKey, isHeroPaused, goToSlide]);
 
   useEffect(() => {
     let cancelled = false;
@@ -206,23 +275,101 @@ export default function Home() {
   return (
     <div className="page-enter">
       {/* 1. CINEMATIC HERO CAMPAIGN SLIDER */}
-      <section className="hero-section" aria-label="Featured Fashion Campaigns">
+      <section
+        className="hero-section"
+        style={{ '--slide-duration': `${HERO_SLIDE_DURATION_MS}ms` }}
+        aria-label="Featured Fashion Campaigns"
+        aria-roledescription="carousel"
+        onMouseEnter={() => setHeroHovered(true)}
+        onMouseLeave={() => setHeroHovered(false)}
+        onFocus={() => setHeroFocused(true)}
+        onBlur={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget)) {
+            setHeroFocused(false);
+          }
+        }}
+        onKeyDown={(e) => {
+          if (e.key === 'ArrowLeft') {
+            e.preventDefault();
+            goToSlide(heroIdx - 1);
+          } else if (e.key === 'ArrowRight') {
+            e.preventDefault();
+            goToSlide(heroIdx + 1);
+          }
+        }}
+      >
         {HERO_CAMPAIGNS.map((slide, idx) => {
           const isActive = idx === heroIdx;
+          const isFirst = idx === 0;
+          const shouldAnimateCopy = isActive && (hasInteractedSlide || !isFirst);
           return (
-            <div key={slide.id} className={`hero-slide ${isActive ? 'active' : ''}`}>
-              <img src={slide.image} alt={slide.headline} className="hero-bg-img" />
+            <div
+              key={slide.id}
+              className={`hero-slide ${isActive ? 'active' : ''}`}
+              aria-hidden={!isActive}
+            >
+              <picture>
+                <source
+                  type="image/avif"
+                  srcSet={`${slide.imageBase}-800.avif 800w, ${slide.imageBase}-1344.avif 1344w`}
+                  sizes="100vw"
+                />
+                <source
+                  type="image/webp"
+                  srcSet={`${slide.imageBase}-800.webp 800w, ${slide.imageBase}-1344.webp 1344w`}
+                  sizes="100vw"
+                />
+                <img
+                  src={slide.fallbackImage}
+                  alt={slide.headline}
+                  width={1344}
+                  height={756}
+                  loading={isFirst ? 'eager' : 'lazy'}
+                  fetchPriority={isFirst ? 'high' : 'auto'}
+                  decoding={isFirst ? 'sync' : 'async'}
+                  onAnimationEnd={() => {
+                    if (isActive) setKenDoneIdx(idx);
+                  }}
+                  style={{
+                    animationPlayState: isHeroPaused ? 'paused' : 'running',
+                  }}
+                  className={`hero-bg-img ${isActive && kenDoneIdx !== idx ? 'ken-active' : ''}`}
+                />
+              </picture>
               <div className="hero-scrim" />
               <div className="container hero-content-wrap">
-                <div className="hero-copy">
+                <div
+                  key={shouldAnimateCopy ? `copy-${slide.id}-${heroCycleKey}` : `copy-${slide.id}`}
+                  className={`hero-copy ${shouldAnimateCopy ? 'hero-copy--animate' : ''}`}
+                >
                   <span className="hero-eyebrow">{slide.eyebrow}</span>
-                  <h1 className="hero-headline">{slide.headline}</h1>
+                  <h1 className="hero-headline" aria-label={slide.headline}>
+                    {slide.lines.map((line, lineIdx) => (
+                      <span key={lineIdx} className="hero-line-mask" aria-hidden="true">
+                        <span
+                          className="hero-line-inner"
+                          style={{ '--line-idx': lineIdx }}
+                        >
+                          {line}
+                        </span>
+                      </span>
+                    ))}
+                  </h1>
                   <p className="hero-subcopy">{slide.description}</p>
                   <div className="hero-ctas">
-                    <Link to={slide.primaryCta.to} className="btn btn-ivory">
-                      {slide.primaryCta.label} <ArrowRight size={14} />
+                    <Link
+                      to={slide.primaryCta.to}
+                      className="btn btn-ivory hero-primary-cta"
+                      tabIndex={isActive ? 0 : -1}
+                    >
+                      <span>{slide.primaryCta.label}</span>
+                      <ArrowRight size={14} className="hero-cta-arrow" aria-hidden="true" />
                     </Link>
-                    <Link to={slide.secondaryCta.to} className="btn btn-outline-light">
+                    <Link
+                      to={slide.secondaryCta.to}
+                      className="btn btn-outline-light"
+                      tabIndex={isActive ? 0 : -1}
+                    >
                       {slide.secondaryCta.label}
                     </Link>
                   </div>
@@ -235,28 +382,49 @@ export default function Home() {
         <div className="hero-controls">
           <div className="container hero-controls-inner">
             <div className="hero-dots" role="tablist" aria-label="Campaign Slides">
-              {HERO_CAMPAIGNS.map((s, idx) => (
-                <button
-                  key={s.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={idx === heroIdx}
-                  className={`hero-dot-btn ${idx === heroIdx ? 'active' : ''}`}
-                  onClick={() => setHeroIdx(idx)}
-                >
-                  <span>0{idx + 1}</span>
-                  <span className="hero-dot-bar" />
-                </button>
-              ))}
+              {HERO_CAMPAIGNS.map((s, idx) => {
+                const activeDot = idx === heroIdx;
+                return (
+                  <button
+                    key={s.id}
+                    type="button"
+                    role="tab"
+                    aria-label={`Slide 0${idx + 1}: ${s.headline}`}
+                    aria-selected={activeDot}
+                    className={`hero-dot-btn ${activeDot ? 'active' : ''}`}
+                    onClick={() => goToSlide(idx)}
+                  >
+                    <span>0{idx + 1}</span>
+                    <span className="hero-dot-bar">
+                      {activeDot && (
+                        <span
+                          key={`${heroIdx}-${heroCycleKey}`}
+                          className="hero-dot-fill"
+                          style={{
+                            animationPlayState: isHeroPaused ? 'paused' : 'running',
+                          }}
+                        />
+                      )}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
             <div className="hero-arrows">
               <button
                 type="button"
                 className="hero-arrow-btn"
+                aria-label={userPaused ? 'Play campaign slideshow' : 'Pause campaign slideshow'}
+                aria-pressed={userPaused}
+                onClick={() => setUserPaused((p) => !p)}
+              >
+                {userPaused ? <Play size={15} /> : <Pause size={15} />}
+              </button>
+              <button
+                type="button"
+                className="hero-arrow-btn"
                 aria-label="Previous campaign"
-                onClick={() =>
-                  setHeroIdx((prev) => (prev - 1 + HERO_CAMPAIGNS.length) % HERO_CAMPAIGNS.length)
-                }
+                onClick={() => goToSlide(heroIdx - 1)}
               >
                 <ChevronLeft size={18} />
               </button>
@@ -264,12 +432,19 @@ export default function Home() {
                 type="button"
                 className="hero-arrow-btn"
                 aria-label="Next campaign"
-                onClick={() => setHeroIdx((prev) => (prev + 1) % HERO_CAMPAIGNS.length)}
+                onClick={() => goToSlide(heroIdx + 1)}
               >
                 <ChevronRight size={18} />
               </button>
             </div>
           </div>
+        </div>
+
+        <div
+          className={`hero-scroll-cue ${scrollCueHidden ? 'is-hidden' : ''}`}
+          aria-hidden="true"
+        >
+          <span className="hero-scroll-line" />
         </div>
       </section>
 
@@ -340,13 +515,21 @@ export default function Home() {
           ) : (
             <div className="category-asymmetric-grid">
               {categories.map((cat, idx) => (
-                <Link key={cat.slug} to={`/shop/${cat.slug}`} className={`cat-tile cat-tile-${idx}`}>
+                <Link
+                  key={cat.slug}
+                  to={`/shop/${cat.slug}`}
+                  className={`cat-tile cat-tile-${idx}`}
+                  onMouseMove={handleMagneticMove}
+                  onMouseLeave={handleMagneticLeave}
+                >
                   <img src={cat.image} alt={cat.name} loading="lazy" />
                   <div className="cat-overlay">
-                    <span style={{ fontSize: '0.68rem', letterSpacing: '0.2em', opacity: 0.82, marginBottom: '0.35rem' }}>
-                      {cat.subtitle.toUpperCase()} · {cat.productCount} PIECES
-                    </span>
-                    <h3 className="cat-name">{cat.name}</h3>
+                    <div className="tile-overlay-content">
+                      <span className="tile-eyebrow">
+                        {cat.subtitle.toUpperCase()} · {cat.productCount} PIECES
+                      </span>
+                      <h3 className="cat-name">{cat.name}</h3>
+                    </div>
                     <span className="cat-link">
                       Explore Collection <ArrowRight size={13} />
                     </span>
@@ -521,18 +704,22 @@ export default function Home() {
                 key={col.slug}
                 to={`/shop?collection=${col.slug}`}
                 className={`col-card col-card-${idx}`}
+                onMouseMove={handleMagneticMove}
+                onMouseLeave={handleMagneticLeave}
               >
                 <img src={col.image} alt={col.name} loading="lazy" />
                 <div className="col-card-overlay">
-                  <span style={{ fontSize: '0.65rem', letterSpacing: '0.22em', color: 'var(--bg-sand)', marginBottom: '0.4rem' }}>
-                    {col.season} · {col.productCount} PIECES
-                  </span>
-                  <h3 className="display-heading" style={{ fontSize: idx < 2 ? '2.4rem' : '1.9rem' }}>
-                    {col.name}
-                  </h3>
-                  <p style={{ fontSize: '0.84rem', opacity: 0.82, marginTop: '0.45rem', maxWidth: '340px' }}>
-                    {col.tagline}
-                  </p>
+                  <div className="tile-overlay-content">
+                    <span style={{ fontSize: '0.65rem', letterSpacing: '0.22em', color: 'var(--bg-sand)', marginBottom: '0.4rem', display: 'block' }}>
+                      {col.season} · {col.productCount} PIECES
+                    </span>
+                    <h3 className="display-heading" style={{ fontSize: idx < 2 ? '2.4rem' : '1.9rem' }}>
+                      {col.name}
+                    </h3>
+                    <p style={{ fontSize: '0.84rem', opacity: 0.82, marginTop: '0.45rem', maxWidth: '340px' }}>
+                      {col.tagline}
+                    </p>
+                  </div>
                   <span className="cat-link">
                     Explore Capsule <ArrowRight size={13} />
                   </span>

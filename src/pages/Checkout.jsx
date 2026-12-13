@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { CheckCircle2 } from 'lucide-react';
 import { apiRequest } from '../lib/api';
 import { useStore } from '../context/StoreContext';
+import { useAnimatedNumber } from '../hooks/useAnimatedNumber';
 import './Pages.css';
 
 export default function Checkout() {
@@ -19,13 +20,24 @@ export default function Checkout() {
   const [placing, setPlacing] = useState(false);
   const [confirmedOrder, setConfirmedOrder] = useState(null);
 
+  const cartItems = Array.isArray(cart?.items) ? cart.items : [];
+  const cartSubtotal = Number(cart?.subtotal) || 0;
+  const cartCount = Number(cart?.count) || 0;
+
+  const discountAmount = appliedCoupon?.discountAmount || 0;
+  const total = Math.max(0, cartSubtotal - discountAmount);
+  const shippingFee = cartSubtotal > 0 && cartSubtotal < 250 ? 18 : 0;
+  const finalTotal = total + shippingFee;
+  const animatedTotal = useAnimatedNumber(finalTotal, 420);
+  const animatedDiscount = useAnimatedNumber(discountAmount, 360);
+
   const handleApplyCoupon = async (e) => {
     e.preventDefault();
     if (!couponInput.trim()) return;
     try {
       const res = await apiRequest('/cart/apply-coupon', {
         method: 'POST',
-        body: JSON.stringify({ code: couponInput, subtotal: cart.subtotal }),
+        body: JSON.stringify({ code: couponInput, subtotal: cartSubtotal }),
       });
       setAppliedCoupon(res);
       showToast(`Code ${res.code} applied (-${res.discountPercent}%)`);
@@ -99,9 +111,6 @@ export default function Checkout() {
       </div>
     );
   }
-
-  const discountAmount = appliedCoupon?.discountAmount || 0;
-  const total = Math.max(0, cart.subtotal - discountAmount);
 
   return (
     <div className="page-enter">
@@ -197,38 +206,48 @@ export default function Checkout() {
             type="submit"
             className="btn btn-dark"
             style={{ width: '100%', marginTop: '1rem' }}
-            disabled={placing || cart.items.length === 0}
+            disabled={placing || cartItems.length === 0}
           >
-            {placing ? 'Confirming Order...' : `Complete Order — $${total.toLocaleString()}`}
+            {placing ? 'Confirming Order...' : `Complete Order — $${animatedTotal.toLocaleString()}`}
           </button>
         </form>
 
         <aside className="summary-box">
           <h2 className="display-heading" style={{ fontSize: '1.65rem', marginBottom: '1.2rem' }}>
-            Order Summary ({cart.count})
+            Order Summary ({cartCount})
           </h2>
 
-          {cart.items.map((item) => (
-            <div
-              key={item.itemId}
-              style={{
-                display: 'flex',
-                justifyContent: 'space-between',
-                gap: '0.85rem',
-                paddingBottom: '0.85rem',
-                marginBottom: '0.85rem',
-                borderBottom: '1px solid var(--border-hairline)',
-              }}
-            >
-              <div>
-                <div style={{ fontFamily: 'var(--font-display)', fontSize: '1.05rem' }}>{item.product.name}</div>
-                <div style={{ fontSize: '0.72rem', color: 'var(--ink-muted)' }}>
-                  Size: {item.size} × {item.quantity}
+          {cartItems.length === 0 ? (
+            <p style={{ fontSize: '0.86rem', color: 'var(--ink-muted)', marginBottom: '1rem' }}>
+              Your bag is currently empty.{' '}
+              <Link to="/shop" style={{ textDecoration: 'underline' }}>
+                Explore silhouettes
+              </Link>
+              .
+            </p>
+          ) : (
+            cartItems.map((item) => (
+              <div
+                key={item.itemId}
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  gap: '0.85rem',
+                  paddingBottom: '0.85rem',
+                  marginBottom: '0.85rem',
+                  borderBottom: '1px solid var(--border-hairline)',
+                }}
+              >
+                <div>
+                  <div style={{ fontFamily: 'var(--font-display)', fontSize: '1.05rem' }}>{item.product.name}</div>
+                  <div style={{ fontSize: '0.72rem', color: 'var(--ink-muted)' }}>
+                    Size: {item.size} × {item.quantity}
+                  </div>
                 </div>
+                <strong style={{ fontSize: '0.88rem' }}>${(item.product.price * item.quantity).toLocaleString()}</strong>
               </div>
-              <strong style={{ fontSize: '0.88rem' }}>${(item.product.price * item.quantity).toLocaleString()}</strong>
-            </div>
-          ))}
+            ))
+          )}
 
           <form onSubmit={handleApplyCoupon} style={{ display: 'flex', gap: '0.5rem', margin: '1.25rem 0' }}>
             <input
@@ -243,24 +262,43 @@ export default function Checkout() {
             </button>
           </form>
 
+          {appliedCoupon && (
+            <div className="coupon-success-banner" role="status">
+              <svg className="check-morph-svg" viewBox="0 0 16 16" aria-hidden="true">
+                <path
+                  className="check-morph-path"
+                  d="M3 8.5L6.5 12L13 4.5"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+              <span>
+                <strong>{appliedCoupon.code}</strong> applied ({appliedCoupon.discountPercent}% privilege)
+              </span>
+            </div>
+          )}
+
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem', fontSize: '0.88rem' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between' }}>
               <span>Subtotal</span>
-              <span>${cart.subtotal.toLocaleString()}</span>
+              <span>${cartSubtotal.toLocaleString()}</span>
             </div>
             {appliedCoupon && (
               <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--accent-bronze)' }}>
                 <span>Privilege ({appliedCoupon.code})</span>
-                <span>-${discountAmount.toLocaleString()}</span>
+                <span>-${animatedDiscount.toLocaleString()}</span>
               </div>
             )}
             <div style={{ display: 'flex', justifyContent: 'space-between' }}>
               <span>Shipping</span>
-              <span>{cart.subtotal >= 250 ? 'Complimentary' : '$18'}</span>
+              <span>{cartSubtotal === 0 ? '—' : cartSubtotal >= 250 ? 'Complimentary' : '$18'}</span>
             </div>
             <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: '1px solid var(--border-hairline)', paddingTop: '0.75rem', fontWeight: 700, fontSize: '1.05rem' }}>
               <span>Total</span>
-              <span>${(total + (cart.subtotal > 0 && cart.subtotal < 250 ? 18 : 0)).toLocaleString()}</span>
+              <span>${animatedTotal.toLocaleString()}</span>
             </div>
           </div>
         </aside>

@@ -1,12 +1,16 @@
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { Heart, Check } from 'lucide-react';
+import { Heart } from 'lucide-react';
 import { useStore } from '../context/StoreContext';
+import { launchFlyToBag } from '../lib/flyToBag';
+import { observeCardReveal } from '../lib/cardReveal';
 import './ProductCard.css';
+
+const BURST_ANGLES = [0, 45, 90, 135, 180, 225, 270, 315];
 
 export function ProductSkeleton() {
   return (
-    <div className="product-card" aria-hidden="true">
+    <div className="product-card is-revealed" aria-hidden="true">
       <div className="product-media skeleton" />
       <div className="product-info">
         <div className="skeleton" style={{ height: '10px', width: '42%', marginBottom: '6px' }} />
@@ -20,7 +24,15 @@ export function ProductSkeleton() {
 export default function ProductCard({ product }) {
   const { isWishlisted, toggleWishlist, addToCart } = useStore();
   const [selectedSize, setSelectedSize] = useState(product.sizes?.[0] || 'M');
-  const [justAdded, setJustAdded] = useState(false);
+  const [addState, setAddState] = useState('idle'); // 'idle' | 'loading' | 'added'
+  const [bursting, setBursting] = useState(false);
+
+  const cardRef = useRef(null);
+  const primaryImgRef = useRef(null);
+
+  useEffect(() => {
+    return observeCardReveal(cardRef.current);
+  }, []);
 
   const wishlisted = isWishlisted(product.id);
   const sizes = product.sizes || ['S', 'M', 'L'];
@@ -28,16 +40,37 @@ export default function ProductCard({ product }) {
   const handleQuickAdd = async (e) => {
     e.preventDefault();
     e.stopPropagation();
-    await addToCart(product, selectedSize, 1, false);
-    setJustAdded(true);
-    setTimeout(() => setJustAdded(false), 1400);
+    if (addState === 'loading') return;
+
+    setAddState('loading');
+    launchFlyToBag(primaryImgRef.current);
+
+    try {
+      await addToCart(product, selectedSize, 1, false);
+      setAddState('added');
+      setTimeout(() => setAddState('idle'), 1600);
+    } catch {
+      setAddState('idle');
+    }
+  };
+
+  const handleWishlistClick = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!wishlisted) {
+      setBursting(false);
+      requestAnimationFrame(() => setBursting(true));
+      setTimeout(() => setBursting(false), 620);
+    }
+    toggleWishlist(product);
   };
 
   return (
-    <article className="product-card">
+    <article ref={cardRef} className="product-card card-reveal">
       <div className="product-media">
-        <Link to={`/product/${product.slug}`} aria-label={product.name} style={{ display: 'block', height: '100%' }}>
+        <Link to={`/product/${product.slug}`} aria-label={product.name} className="product-media-link">
           <img
+            ref={primaryImgRef}
             src={product.image}
             alt={product.name}
             loading="lazy"
@@ -61,16 +94,13 @@ export default function ProductCard({ product }) {
           )}
         </div>
 
-        {/* Wishlist Toggle */}
+        {/* Wishlist Toggle with 8-particle burst on add only */}
         <button
           type="button"
           className={`wishlist-btn ${wishlisted ? 'active' : ''}`}
-          aria-label={wishlisted ? 'Remove from wishlist' : 'Add to wishlist'}
-          onClick={(e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            toggleWishlist(product);
-          }}
+          aria-label={wishlisted ? `Remove ${product.name} from wishlist` : `Add ${product.name} to wishlist`}
+          aria-pressed={wishlisted}
+          onClick={handleWishlistClick}
         >
           <Heart
             size={15}
@@ -78,6 +108,17 @@ export default function ProductCard({ product }) {
             fill={wishlisted ? '#111111' : 'none'}
             color="#111111"
           />
+          {bursting && (
+            <span className="wishlist-burst" aria-hidden="true">
+              {BURST_ANGLES.map((angle) => (
+                <i
+                  key={angle}
+                  className="wishlist-particle"
+                  style={{ '--p-angle': `${angle}deg` }}
+                />
+              ))}
+            </span>
+          )}
         </button>
 
         {/* Size Picker & Quick Add */}
@@ -98,10 +139,31 @@ export default function ProductCard({ product }) {
               </button>
             ))}
           </div>
-          <button type="button" className="quick-add-btn" onClick={handleQuickAdd}>
-            {justAdded ? (
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
-                <Check size={13} /> Added ({selectedSize})
+          <button
+            type="button"
+            className={`quick-add-btn quick-add-btn--${addState}`}
+            disabled={addState === 'loading'}
+            onClick={handleQuickAdd}
+          >
+            {addState === 'loading' ? (
+              <span className="quick-add-content">
+                <span className="btn-spinner" aria-hidden="true" />
+                Adding...
+              </span>
+            ) : addState === 'added' ? (
+              <span className="quick-add-content">
+                <svg className="check-morph-svg" viewBox="0 0 16 16" aria-hidden="true">
+                  <path
+                    className="check-morph-path"
+                    d="M3 8.5L6.5 12L13 4.5"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.8"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+                Added
               </span>
             ) : (
               `Quick Add — ${selectedSize}`

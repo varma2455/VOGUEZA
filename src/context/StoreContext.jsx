@@ -3,13 +3,28 @@ import { apiRequest, getStoredToken, setStoredToken } from '../lib/api';
 
 const StoreContext = createContext(null);
 
+function normalizeCart(d) {
+  return {
+    items: Array.isArray(d?.items) ? d.items : [],
+    subtotal: Number(d?.subtotal) || 0,
+    count: Number(d?.count) || 0,
+  };
+}
+
 export function StoreProvider({ children }) {
   const [user, setUser] = useState(null);
   const [categories, setCategories] = useState([]);
   const [collections, setCollections] = useState([]);
   const [catalogLoading, setCatalogLoading] = useState(true);
   const [catalogError, setCatalogError] = useState('');
-  const [cart, setCart] = useState({ items: [], subtotal: 0, count: 0 });
+  const [cart, setCartState] = useState(() => normalizeCart(null));
+
+  const setCart = useCallback((next) => {
+    setCartState((prev) => {
+      const value = typeof next === 'function' ? next(prev) : next;
+      return normalizeCart(value);
+    });
+  }, []);
   const [wishlist, setWishlist] = useState([]);
   const [recentlyViewed, setRecentlyViewed] = useState([]);
   const [bagOpen, setBagOpen] = useState(false);

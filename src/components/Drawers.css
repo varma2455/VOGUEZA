@@ -10,7 +10,7 @@
   display: flex;
   flex-direction: column;
   box-shadow: -20px 0 60px rgba(0, 0, 0, 0.16);
-  animation: slideRightIn 0.38s var(--ease-luxury) both;
+  animation: slideRightIn var(--dur-base) var(--ease-luxury) both;
 }
 
 @keyframes slideRightIn {
@@ -38,6 +38,28 @@
   font-size: 0.72rem;
   letter-spacing: 0.06em;
   border-bottom: 1px solid var(--border-hairline);
+  transition: background-color var(--dur-base) var(--ease-luxury);
+}
+
+.shipping-meter--celebrate {
+  background: var(--bg-beige);
+}
+
+.shipping-unlocked-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.shipping-sparkle {
+  color: var(--accent-bronze);
+  animation: sparklePop 650ms var(--ease-spring) both;
+}
+
+@keyframes sparklePop {
+  0% { transform: scale(0.4) rotate(-25deg); opacity: 0; }
+  60% { transform: scale(1.25) rotate(8deg); opacity: 1; }
+  100% { transform: scale(1) rotate(0); opacity: 1; }
 }
 
 .shipping-track {
@@ -49,9 +71,12 @@
 }
 
 .shipping-fill {
+  width: 100%;
   height: 100%;
   background: var(--bg-obsidian);
-  transition: width 0.5s var(--ease-luxury);
+  transform-origin: left center;
+  transition: transform 520ms var(--ease-luxury);
+  will-change: transform;
 }
 
 .drawer-body {
@@ -61,11 +86,43 @@
 }
 
 .bag-item {
+  position: relative;
   display: grid;
   grid-template-columns: 82px 1fr;
   gap: 1rem;
   padding: 1rem 0;
   border-bottom: 1px solid var(--border-hairline);
+}
+
+.bag-item--stagger {
+  animation: bagItemEnter var(--dur-base) var(--ease-luxury) both;
+  animation-delay: calc(var(--bag-idx, 0) * 45ms);
+}
+
+@keyframes bagItemEnter {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.bag-item--pulse::after {
+  content: '';
+  position: absolute;
+  inset: 0 -0.5rem;
+  background: rgba(142, 115, 91, 0.14);
+  pointer-events: none;
+  animation: bagItemPulse 900ms var(--ease-luxury) forwards;
+}
+
+@keyframes bagItemPulse {
+  0% { opacity: 0; }
+  30% { opacity: 1; }
+  100% { opacity: 0; }
 }
 
 .bag-item-img {

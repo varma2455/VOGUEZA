@@ -54,8 +54,26 @@ export default function Navbar() {
   const [searchQuery, setSearchQuery] = useState('');
   const [suggestions, setSuggestions] = useState([]);
   const [showSuggestions, setShowSuggestions] = useState(false);
+  const [bagBumping, setBagBumping] = useState(false);
   const searchWrapRef = useRef(null);
   const closeTimeoutRef = useRef(null);
+
+  useEffect(() => {
+    let bumpTimer;
+    const onBump = () => {
+      setBagBumping(false);
+      requestAnimationFrame(() => {
+        setBagBumping(true);
+      });
+      clearTimeout(bumpTimer);
+      bumpTimer = setTimeout(() => setBagBumping(false), 550);
+    };
+    window.addEventListener('vogueza:bag-bump', onBump);
+    return () => {
+      window.removeEventListener('vogueza:bag-bump', onBump);
+      clearTimeout(bumpTimer);
+    };
+  }, []);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 40);
@@ -363,7 +381,8 @@ export default function Navbar() {
             {/* Shopping Bag */}
             <button
               type="button"
-              className="icon-btn"
+              data-bag-target="true"
+              className={`icon-btn ${bagBumping ? 'bag-bouncing' : ''}`}
               aria-label="Shopping Bag"
               onClick={() => setBagOpen(true)}
             >

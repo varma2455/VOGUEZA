@@ -1,8 +1,9 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { Heart, Star, Check, ShieldCheck, Truck } from 'lucide-react';
 import { apiRequest } from '../lib/api';
 import { useStore } from '../context/StoreContext';
+import { launchFlyToBag } from '../lib/flyToBag';
 import ProductCard from '../components/ProductCard';
 import './Pages.css';
 
@@ -19,6 +20,38 @@ export default function ProductDetail() {
   const [reviewRating, setReviewRating] = useState(5);
   const [reviewComment, setReviewComment] = useState('');
   const [submittingReview, setSubmittingReview] = useState(false);
+  const [stickyVisible, setStickyVisible] = useState(false);
+  const [pdpAddState, setPdpAddState] = useState('idle');
+
+  const mainAddWrapRef = useRef(null);
+  const mainImgRef = useRef(null);
+
+  useEffect(() => {
+    const el = mainAddWrapRef.current;
+    if (!el || !product) return;
+
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        setStickyVisible(!entry.isIntersecting && entry.boundingClientRect.top < 0);
+      },
+      { threshold: 0 }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [product]);
+
+  const handlePdpAdd = async (openDrawer = true) => {
+    if (!product || pdpAddState === 'loading') return;
+    setPdpAddState('loading');
+    launchFlyToBag(mainImgRef.current);
+    try {
+      await addToCart(product, selectedSize, 1, openDrawer);
+      setPdpAddState('added');
+      setTimeout(() => setPdpAddState('idle'), 1500);
+    } catch {
+      setPdpAddState('idle');
+    }
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -104,6 +137,7 @@ export default function ProductDetail() {
   const gallery = product.gallery?.length ? product.gallery : [product.image];
 
   return (
+    <>
     <div className="page-enter">
       <div className="container" style={{ paddingTop: '1.5rem', fontSize: '0.72rem', letterSpacing: '0.16em', textTransform: 'uppercase', color: 'var(--ink-muted)' }}>
         <Link to="/">Home</Link> / <Link to={`/shop/${product.categorySlug}`}>{product.categorySlug}</Link> /{' '}
@@ -127,7 +161,13 @@ export default function ProductDetail() {
             ))}
           </div>
           <div className="pdp-main-frame">
-            <img src={activeImage || product.image} alt={product.name} className="pdp-main-img" />
+            <img
+              key={activeImage || product.image}
+              ref={mainImgRef}
+              src={activeImage || product.image}
+              alt={product.name}
+              className="pdp-main-img pdp-main-img--fade"
+            />
           </div>
         </div>
 
@@ -189,14 +229,19 @@ export default function ProductDetail() {
           </div>
 
           {/* Actions */}
-          <div style={{ display: 'flex', gap: '0.9rem', marginTop: '2rem' }}>
+          <div ref={mainAddWrapRef} style={{ display: 'flex', gap: '0.9rem', marginTop: '2rem' }}>
             <button
               type="button"
               className="btn btn-dark"
               style={{ flex: 1 }}
-              onClick={() => addToCart(product, selectedSize, 1, true)}
+              disabled={pdpAddState === 'loading'}
+              onClick={() => handlePdpAdd(true)}
             >
-              Add to Bag — ${product.price.toLocaleString()}
+              {pdpAddState === 'loading'
+                ? 'Adding...'
+                : pdpAddState === 'added'
+                ? 'Added to Bag'
+                : `Add to Bag — $${product.price.toLocaleString()}`}
             </button>
             <button
               type="button"
@@ -337,5 +382,39 @@ export default function ProductDetail() {
         </section>
       )}
     </div>
+
+    {/* Sticky Add-to-Bag Bar (outside .page-enter transform context) */}
+    <div
+      className={`pdp-sticky-bar ${stickyVisible ? 'visible' : ''}`}
+      aria-hidden={!stickyVisible}
+    >
+      <div className="container pdp-sticky-inner">
+        <div className="pdp-sticky-meta">
+          <img src={product.image} alt="" className="pdp-sticky-thumb" />
+          <div>
+            <div className="pdp-sticky-brand">{product.brand}</div>
+            <div className="pdp-sticky-name">{product.name}</div>
+          </div>
+        </div>
+        <div className="pdp-sticky-actions">
+          <span className="pdp-sticky-size">Size: {selectedSize}</span>
+          <strong className="pdp-sticky-price">${product.price.toLocaleString()}</strong>
+          <button
+            type="button"
+            className="btn btn-dark pdp-sticky-btn"
+            tabIndex={stickyVisible ? 0 : -1}
+            disabled={pdpAddState === 'loading'}
+            onClick={() => handlePdpAdd(true)}
+          >
+            {pdpAddState === 'loading'
+              ? 'Adding...'
+              : pdpAddState === 'added'
+              ? 'Added'
+              : 'Add to Bag'}
+          </button>
+        </div>
+      </div>
+    </div>
+    </>
   );
 }

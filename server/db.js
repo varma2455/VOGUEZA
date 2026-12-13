@@ -125,7 +125,21 @@ db.exec(`
     coupon_code TEXT,
     total REAL NOT NULL,
     status TEXT NOT NULL DEFAULT 'Confirmed',
+    courier TEXT,
+    tracking_number TEXT,
+    tracking_url TEXT,
+    estimated_delivery TEXT,
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS order_events (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    order_id INTEGER NOT NULL,
+    stage TEXT NOT NULL,
+    location TEXT NOT NULL DEFAULT '',
+    note TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    FOREIGN KEY(order_id) REFERENCES orders(id) ON DELETE CASCADE
   );
 
   CREATE TABLE IF NOT EXISTS newsletter_subscribers (
@@ -143,6 +157,31 @@ db.exec(`
     FOREIGN KEY(product_id) REFERENCES products(id) ON DELETE CASCADE
   );
 `);
+
+function ensureColumn(table, column, definition) {
+  const cols = db.prepare(`PRAGMA table_info(${table})`).all();
+  if (!cols.some((c) => c.name === column)) {
+    db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`);
+  }
+}
+
+// Safe idempotent migrations for existing databases
+ensureColumn('users', 'shipping_address_json', 'TEXT');
+ensureColumn('orders', 'courier', 'TEXT');
+ensureColumn('orders', 'tracking_number', 'TEXT');
+ensureColumn('orders', 'tracking_url', 'TEXT');
+ensureColumn('orders', 'estimated_delivery', 'TEXT');
+
+export const ORDER_STAGES = [
+  'Order Placed',
+  'Atelier Processing',
+  'Quality Check',
+  'Packed',
+  'Shipped',
+  'Out for Delivery',
+  'Delivered',
+];
+export const TERMINAL_ORDER_STAGE = 'Cancelled';
 
 export function parseJson(str, fallback = []) {
   try {
