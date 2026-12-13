@@ -1,0 +1,35 @@
+:root {
+  /* Luxury Editorial Palette */
+  --bg-ivory: #FAF8F5;
+  --bg-pure: #FFFFFF;
+  --bg-warm: #F2EDE4;
+  --bg-beige: #EAE3D5;
+  --bg-sand: #D8CEBE;
+  --bg-obsidian: #0B0B0B;
+  --bg-charcoal: #171615;
+
+  --ink: #111111;
+  --ink-secondary: #3A3733;
+  --ink-muted: #666059;
+  --ink-subtle: #8F887F;
+  --ink-ivory: #FAF8F5;
+
+  --accent-bronze: #8E735B;
+  --accent-crimson: #7B2D26;
+  --border-hairline: rgba(17, 17, 17, 0.11);
+  --border-strong: rgba(17, 17, 17, 0.28);
+  --border-light: rgba(250, 248, 245, 0.18);
+
+  /* Typography */
+  --font-display: 'Cormorant Garamond', Georgia, serif;
+  --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+
+  /* Motion */
+  --ease-luxury: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-smooth: cubic-bezier(0.4, 0, 0.2, 1);
+
+  /* Layout */
+  --container-max: 1440px;
+  --gutter: clamp(1.25rem, 4vw, 3.5rem);
+  --nav-height: 76px;
+}
