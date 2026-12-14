@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { CheckCircle2 } from 'lucide-react';
 import { apiRequest } from '../lib/api';
@@ -11,14 +11,30 @@ export default function Checkout() {
 
   const [customerName, setCustomerName] = useState(user?.name || '');
   const [customerEmail, setCustomerEmail] = useState(user?.email || '');
-  const [address, setAddress] = useState('');
-  const [city, setCity] = useState('');
-  const [country, setCountry] = useState('United States');
-  const [postalCode, setPostalCode] = useState('');
+  const [address, setAddress] = useState(user?.shippingAddress?.address || '');
+  const [city, setCity] = useState(user?.shippingAddress?.city || '');
+  const [country, setCountry] = useState(user?.shippingAddress?.country || 'United States');
+  const [postalCode, setPostalCode] = useState(user?.shippingAddress?.postalCode || '');
   const [couponInput, setCouponInput] = useState('');
   const [appliedCoupon, setAppliedCoupon] = useState(null);
   const [placing, setPlacing] = useState(false);
   const [confirmedOrder, setConfirmedOrder] = useState(null);
+  const countryTouchedRef = useRef(false);
+
+  useEffect(() => {
+    if (!user) return;
+    setCustomerName((prev) => prev || user?.name || '');
+    setCustomerEmail((prev) => prev || user?.email || '');
+    const saved = user?.shippingAddress;
+    if (saved) {
+      setAddress((prev) => prev || saved?.address || '');
+      setCity((prev) => prev || saved?.city || '');
+      setPostalCode((prev) => prev || saved?.postalCode || '');
+      if (!countryTouchedRef.current && saved?.country) {
+        setCountry(saved.country);
+      }
+    }
+  }, [user]);
 
   const cartItems = Array.isArray(cart?.items) ? cart.items : [];
   const cartSubtotal = Number(cart?.subtotal) || 0;
@@ -198,7 +214,10 @@ export default function Checkout() {
               className="field-input"
               required
               value={country}
-              onChange={(e) => setCountry(e.target.value)}
+              onChange={(e) => {
+                countryTouchedRef.current = true;
+                setCountry(e.target.value);
+              }}
             />
           </div>
 

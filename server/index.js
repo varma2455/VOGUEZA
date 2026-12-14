@@ -410,20 +410,25 @@ app.get('/api/auth/me', requireAuth, (req, res) => {
 });
 
 app.patch('/api/auth/me', requireAuth, (req, res) => {
+  const body = req.body || {};
+  if ('role' in body || 'email' in body || 'password' in body || 'password_hash' in body) {
+    return res.status(400).json({ error: 'Only name and shippingAddress can be updated.' });
+  }
+
   const row = db.prepare('SELECT * FROM users WHERE id = ?').get(req.user.id);
   if (!row) return res.status(404).json({ error: 'User not found.' });
 
-  const nextName = req.body.name !== undefined ? String(req.body.name).trim() : row.name;
+  const nextName = body.name !== undefined ? String(body.name).trim() : row.name;
   if (!nextName) {
     return res.status(400).json({ error: 'Name cannot be empty.' });
   }
 
   let nextAddressJson = row.shipping_address_json;
-  if (req.body.shippingAddress !== undefined) {
-    if (req.body.shippingAddress === null) {
+  if (body.shippingAddress !== undefined) {
+    if (body.shippingAddress === null) {
       nextAddressJson = null;
-    } else if (typeof req.body.shippingAddress === 'object') {
-      const a = req.body.shippingAddress;
+    } else if (typeof body.shippingAddress === 'object') {
+      const a = body.shippingAddress;
       nextAddressJson = JSON.stringify({
         address: String(a.address || '').trim(),
         city: String(a.city || '').trim(),

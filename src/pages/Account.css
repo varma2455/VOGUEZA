@@ -98,8 +98,7 @@
 
 .account-guest-card,
 .account-empty-card,
-.account-error-card,
-.profile-placeholder-card {
+.account-error-card {
   border: 1px solid var(--border-hairline);
   background: var(--bg-pure);
   padding: 3rem 2rem;
@@ -125,14 +124,24 @@
   margin-inline: auto;
 }
 
-.profile-placeholder-card {
-  text-align: left;
+.profile-layout {
+  display: grid;
+  grid-template-columns: 1fr 1.35fr;
+  gap: 2.25rem;
+  align-items: start;
+}
+
+.profile-summary-card,
+.profile-form-card {
+  border: 1px solid var(--border-hairline);
+  background: var(--bg-pure);
   padding: 2.25rem;
+}
+
+.profile-summary-card {
   display: flex;
-  justify-content: space-between;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 1.5rem;
+  flex-direction: column;
+  gap: 1.75rem;
 }
 
 .profile-meta-list {
@@ -142,12 +151,96 @@
 }
 
 .profile-meta-name {
-  font-size: 1.7rem;
+  font-size: 1.85rem;
 }
 
 .profile-meta-email {
   color: var(--ink-muted);
   font-size: 0.92rem;
+}
+
+.profile-member-since {
+  color: var(--ink-subtle);
+  font-size: 0.8rem;
+  margin-top: 0.2rem;
+}
+
+.profile-summary-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--border-hairline);
+}
+
+.profile-form-head {
+  margin-bottom: 1.5rem;
+}
+
+.profile-form-title {
+  font-size: 1.65rem;
+  margin-top: 0.25rem;
+}
+
+.profile-feedback {
+  padding: 0.75rem 0.95rem;
+  font-size: 0.84rem;
+  margin-bottom: 1.25rem;
+}
+
+.profile-feedback--success {
+  background: rgba(142, 115, 91, 0.14);
+  border-left: 2px solid var(--accent-bronze);
+  color: var(--ink);
+}
+
+.profile-feedback--error {
+  background: #FCECEB;
+  border-left: 2px solid var(--accent-crimson);
+  color: var(--accent-crimson);
+}
+
+.field-input--readonly {
+  background: var(--bg-ivory);
+  color: var(--ink-muted);
+  cursor: not-allowed;
+}
+
+.profile-address-divider {
+  margin: 1.5rem 0 1rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--border-hairline);
+}
+
+.profile-form-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1rem;
+}
+
+.profile-form-footer {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-top: 1.25rem;
+  flex-wrap: wrap;
+}
+
+.profile-form-footer .btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.profile-dirty-hint {
+  font-size: 0.78rem;
+  color: var(--accent-bronze);
+}
+
+@media (max-width: 900px) {
+  .profile-layout,
+  .profile-form-row {
+    grid-template-columns: 1fr;
+  }
 }
 
 /* Orders List */
@@ -495,7 +588,38 @@
   line-height: 1.4;
 }
 
-/* Mobile Vertical Timeline */
+/* Mobile Vertical Timeline (or explicit verticalOnly inside drawers) */
+.timeline-wrap--vertical .timeline-track-bg {
+  top: 14px;
+  bottom: 14px;
+  left: 13px;
+  right: auto;
+  width: 2px;
+  height: auto;
+}
+
+.timeline-wrap--vertical .timeline-track-fill {
+  transform-origin: top center;
+  transform: scaleY(var(--progress-ratio, 0));
+  animation: timelineFillY 680ms var(--ease-luxury) both;
+}
+
+.timeline-wrap--vertical .timeline-list {
+  grid-template-columns: 1fr;
+  gap: 1.15rem;
+}
+
+.timeline-wrap--vertical .timeline-step {
+  flex-direction: row;
+  align-items: flex-start;
+  text-align: left;
+  gap: 0.95rem;
+}
+
+.timeline-wrap--vertical .timeline-step-body {
+  margin-top: 0.15rem;
+}
+
 @media (max-width: 900px) {
   .account-tabs {
     grid-template-columns: 1fr 1fr;

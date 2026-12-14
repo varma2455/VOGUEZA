@@ -54,8 +54,12 @@ export default function Navbar() {
   const [searchQuery, setSearchQuery] = useState('');
   const [suggestions, setSuggestions] = useState([]);
   const [showSuggestions, setShowSuggestions] = useState(false);
+  const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [bagBumping, setBagBumping] = useState(false);
   const searchWrapRef = useRef(null);
+  const userMenuWrapRef = useRef(null);
+  const userBtnRef = useRef(null);
+  const userMenuItemRefs = useRef([]);
   const closeTimeoutRef = useRef(null);
 
   useEffect(() => {
@@ -93,7 +97,28 @@ export default function Navbar() {
     setActiveMega(null);
     setMobileMenuOpen(false);
     setShowSuggestions(false);
+    setUserMenuOpen(false);
   }, [location.pathname, location.search]);
+
+  useEffect(() => {
+    const handleDocClick = (e) => {
+      if (userMenuWrapRef.current && !userMenuWrapRef.current.contains(e.target)) {
+        setUserMenuOpen(false);
+      }
+    };
+    const handleDocKey = (e) => {
+      if (e.key === 'Escape' && userMenuOpen) {
+        setUserMenuOpen(false);
+        userBtnRef.current?.focus();
+      }
+    };
+    document.addEventListener('mousedown', handleDocClick);
+    document.addEventListener('keydown', handleDocKey);
+    return () => {
+      document.removeEventListener('mousedown', handleDocClick);
+      document.removeEventListener('keydown', handleDocKey);
+    };
+  }, [userMenuOpen]);
 
   useEffect(() => {
     const trimmed = searchQuery.trim();
@@ -355,28 +380,119 @@ export default function Navbar() {
               {wishlist.length > 0 && <span className="count-badge">{wishlist.length}</span>}
             </Link>
 
-            {/* Account */}
-            <button
-              type="button"
-              className="icon-btn"
-              aria-label={user ? 'Account' : 'Sign in'}
-              onClick={() => (user ? navigate('/account') : setAuthModalOpen(true))}
-              title={user ? `${user.name} (${user.role})` : 'Sign In / Register'}
-            >
-              <User size={20} strokeWidth={1.6} />
-            </button>
-
-            {/* Admin quick button when admin is logged in */}
-            {user?.role === 'admin' && (
-              <Link
-                to="/admin"
-                className="icon-btn desktop-only"
-                aria-label="Atelier Admin"
-                title="Atelier Admin Studio"
+            {/* Account Dropdown / Auth Trigger */}
+            <div className="nav-user-wrap" ref={userMenuWrapRef}>
+              <button
+                ref={userBtnRef}
+                type="button"
+                className="icon-btn"
+                aria-label={user ? 'Account menu' : 'Sign in'}
+                aria-haspopup={user ? 'menu' : 'dialog'}
+                aria-expanded={user ? userMenuOpen : undefined}
+                aria-controls={user ? 'nav-user-menu' : undefined}
+                onClick={() => {
+                  if (!user) {
+                    setAuthModalOpen(true);
+                  } else {
+                    setUserMenuOpen((prev) => !prev);
+                  }
+                }}
+                onKeyDown={(e) => {
+                  if (!user) return;
+                  if (e.key === 'ArrowDown' || e.key === 'Enter' || e.key === ' ') {
+                    if (!userMenuOpen) {
+                      e.preventDefault();
+                      setUserMenuOpen(true);
+                      requestAnimationFrame(() => userMenuItemRefs.current[0]?.focus());
+                    }
+                  }
+                }}
+                title={user ? `${user.name}` : 'Sign In / Register'}
               >
-                <Shield size={18} strokeWidth={1.6} />
-              </Link>
-            )}
+                <User size={20} strokeWidth={1.6} />
+              </button>
+
+              {user && userMenuOpen && (
+                <div
+                  id="nav-user-menu"
+                  className="nav-user-dropdown"
+                  role="menu"
+                  aria-label="Client account options"
+                  onKeyDown={(e) => {
+                    const items = userMenuItemRefs.current.filter(Boolean);
+                    if (!items.length) return;
+                    const idx = items.indexOf(document.activeElement);
+                    if (e.key === 'ArrowDown') {
+                      e.preventDefault();
+                      items[(idx + 1) % items.length]?.focus();
+                    } else if (e.key === 'ArrowUp') {
+                      e.preventDefault();
+                      items[(idx - 1 + items.length) % items.length]?.focus();
+                    } else if (e.key === 'Home') {
+                      e.preventDefault();
+                      items[0]?.focus();
+                    } else if (e.key === 'End') {
+                      e.preventDefault();
+                      items[items.length - 1]?.focus();
+                    }
+                  }}
+                >
+                  <div className="nav-user-header">
+                    <div className="nav-user-name">{user.name}</div>
+                    <div className="nav-user-email">{user.email}</div>
+                  </div>
+                  <Link
+                    ref={(el) => {
+                      userMenuItemRefs.current[0] = el;
+                    }}
+                    to="/account/profile"
+                    role="menuitem"
+                    className="nav-user-item"
+                    onClick={() => setUserMenuOpen(false)}
+                  >
+                    Profile
+                  </Link>
+                  <Link
+                    ref={(el) => {
+                      userMenuItemRefs.current[1] = el;
+                    }}
+                    to="/account/orders"
+                    role="menuitem"
+                    className="nav-user-item"
+                    onClick={() => setUserMenuOpen(false)}
+                  >
+                    Orders
+                  </Link>
+                  {user.role === 'admin' && (
+                    <Link
+                      ref={(el) => {
+                        userMenuItemRefs.current[2] = el;
+                      }}
+                      to="/admin"
+                      role="menuitem"
+                      className="nav-user-item"
+                      onClick={() => setUserMenuOpen(false)}
+                    >
+                      Admin Studio
+                    </Link>
+                  )}
+                  <button
+                    ref={(el) => {
+                      userMenuItemRefs.current[user.role === 'admin' ? 3 : 2] = el;
+                    }}
+                    type="button"
+                    role="menuitem"
+                    className="nav-user-item nav-user-signout"
+                    onClick={() => {
+                      setUserMenuOpen(false);
+                      logout();
+                    }}
+                  >
+                    Sign out
+                  </button>
+                </div>
+              )}
+            </div>
 
             {/* Shopping Bag */}
             <button
@@ -477,13 +593,43 @@ export default function Navbar() {
                   <ChevronRight size={18} strokeWidth={1.4} />
                 </Link>
               </li>
-              <li>
-                {user ? (
-                  <Link to="/account" onClick={() => setMobileMenuOpen(false)}>
-                    <span>Account ({user.name})</span>
-                    <ChevronRight size={18} strokeWidth={1.4} />
-                  </Link>
-                ) : (
+              {user ? (
+                <>
+                  <li>
+                    <Link to="/account/profile" onClick={() => setMobileMenuOpen(false)}>
+                      <span>Profile ({user.name})</span>
+                      <ChevronRight size={18} strokeWidth={1.4} />
+                    </Link>
+                  </li>
+                  <li>
+                    <Link to="/account/orders" onClick={() => setMobileMenuOpen(false)}>
+                      <span>Orders</span>
+                      <ChevronRight size={18} strokeWidth={1.4} />
+                    </Link>
+                  </li>
+                  {user.role === 'admin' && (
+                    <li>
+                      <Link to="/admin" onClick={() => setMobileMenuOpen(false)}>
+                        <span>Admin Studio</span>
+                        <Sparkles size={16} strokeWidth={1.4} />
+                      </Link>
+                    </li>
+                  )}
+                  <li>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMobileMenuOpen(false);
+                        logout();
+                      }}
+                    >
+                      <span>Sign Out</span>
+                      <ChevronRight size={18} strokeWidth={1.4} />
+                    </button>
+                  </li>
+                </>
+              ) : (
+                <li>
                   <button
                     type="button"
                     onClick={() => {
@@ -494,14 +640,8 @@ export default function Navbar() {
                     <span>Sign In / Register</span>
                     <ChevronRight size={18} strokeWidth={1.4} />
                   </button>
-                )}
-              </li>
-              <li>
-                <Link to="/admin" onClick={() => setMobileMenuOpen(false)}>
-                  <span>Atelier Admin Studio</span>
-                  <Sparkles size={16} strokeWidth={1.4} />
-                </Link>
-              </li>
+                </li>
+              )}
             </ul>
           </aside>
         </>

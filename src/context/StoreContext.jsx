@@ -203,6 +203,20 @@ export function StoreProvider({ children }) {
     showToast('Signed out of VOGUEZA Atelier');
   }, [syncUserState, showToast]);
 
+  const updateProfile = useCallback(
+    async ({ name, shippingAddress }) => {
+      const res = await apiRequest('/auth/me', {
+        method: 'PATCH',
+        body: JSON.stringify({ name, shippingAddress }),
+      });
+      if (res.token) setStoredToken(res.token);
+      if (res.user) setUser(res.user);
+      showToast('Profile saved');
+      return res.user;
+    },
+    [showToast]
+  );
+
   const bumpCatalogVersion = useCallback(() => {
     setCatalogVersion((v) => v + 1);
     loadBootstrap();
@@ -236,6 +250,7 @@ export function StoreProvider({ children }) {
         login,
         register,
         logout,
+        updateProfile,
         showToast,
         syncUserState,
         catalogVersion,

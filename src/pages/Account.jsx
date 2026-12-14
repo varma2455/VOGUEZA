@@ -3,128 +3,19 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   Shield,
   Package,
-  Check,
-  X,
   ChevronDown,
   ChevronUp,
-  ExternalLink,
   ShoppingBag,
 } from 'lucide-react';
 import { apiRequest } from '../lib/api';
-import { formatDate, formatDateTime } from '../lib/date';
+import { formatDate } from '../lib/date';
 import { useStore } from '../context/StoreContext';
+import OrderTimeline from '../components/OrderTimeline';
 import './Pages.css';
 import './Account.css';
 
-const ORDER_STAGES = [
-  'Order Placed',
-  'Atelier Processing',
-  'Quality Check',
-  'Packed',
-  'Shipped',
-  'Out for Delivery',
-  'Delivered',
-];
-
-function isSafeHttpUrl(url) {
-  return typeof url === 'string' && /^https?:\/\//i.test(url.trim());
-}
-
-function buildTimelineSteps(order) {
-  const events = Array.isArray(order?.events) ? order.events : [];
-  const eventByStage = new Map();
-  for (const ev of events) {
-    if (ev?.stage) {
-      eventByStage.set(String(ev.stage).trim(), ev);
-    }
-  }
-
-  const isCancelled = order?.status === 'Cancelled' || eventByStage.has('Cancelled');
-
-  if (isCancelled) {
-    const reached = [];
-    for (const stage of ORDER_STAGES) {
-      const matched = eventByStage.get(stage);
-      if (matched) {
-        reached.push({
-          stage,
-          state: 'completed',
-          statusText: 'Completed',
-          event: matched,
-        });
-      }
-    }
-    if (reached.length === 0) {
-      reached.push({
-        stage: 'Order Placed',
-        state: 'completed',
-        statusText: 'Completed',
-        event: { createdAt: order?.createdAt, location: 'VOGUEZA Atelier', note: '' },
-      });
-    }
-    const cancelEv = eventByStage.get('Cancelled') || {
-      createdAt: order?.createdAt,
-      location: 'VOGUEZA Atelier',
-      note: 'Order cancelled.',
-    };
-    reached.push({
-      stage: 'Cancelled',
-      state: 'cancelled',
-      statusText: 'Cancelled',
-      event: cancelEv,
-    });
-    return { steps: reached, progressRatio: 1 };
-  }
-
-  let currentIdx = ORDER_STAGES.indexOf(order?.status);
-  if (currentIdx === -1) {
-    for (let i = ORDER_STAGES.length - 1; i >= 0; i--) {
-      if (eventByStage.has(ORDER_STAGES[i])) {
-        currentIdx = i;
-        break;
-      }
-    }
-  }
-  if (currentIdx === -1) currentIdx = 1; // default Atelier Processing
-
-  const isDelivered = currentIdx === ORDER_STAGES.length - 1;
-
-  const steps = ORDER_STAGES.map((stage, idx) => {
-    const ev = eventByStage.get(stage) || null;
-    if (idx < currentIdx || (isDelivered && idx === currentIdx)) {
-      return {
-        stage,
-        state: 'completed',
-        statusText: 'Completed',
-        event: ev,
-      };
-    }
-    if (idx === currentIdx) {
-      return {
-        stage,
-        state: 'current',
-        statusText: 'Current step',
-        event: ev || {
-          createdAt: order?.createdAt,
-          location: 'VOGUEZA Atelier',
-          note: '',
-        },
-      };
-    }
-    return {
-      stage,
-      state: 'upcoming',
-      statusText: 'Upcoming',
-      event: null,
-    };
-  });
-
-  const progressRatio = ORDER_STAGES.length > 1 ? currentIdx / (ORDER_STAGES.length - 1) : 0;
-  return { steps, progressRatio };
-}
-
 export default function Account() {
-  const { user, setAuthModalOpen, logout } = useStore();
+  const { user, setAuthModalOpen, logout, updateProfile } = useStore();
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -136,6 +27,76 @@ export default function Account() {
   const [ordersError, setOrdersError] = useState('');
   const [reloadTick, setReloadTick] = useState(0);
   const [expandedOrderId, setExpandedOrderId] = useState(null);
+
+  // Profile form state
+  const [profileName, setProfileName] = useState(user?.name || '');
+  const [shipAddress, setShipAddress] = useState(user?.shippingAddress?.address || '');
+  const [shipCity, setShipCity] = useState(user?.shippingAddress?.city || '');
+  const [shipPostal, setShipPostal] = useState(user?.shippingAddress?.postalCode || '');
+  const [shipCountry, setShipCountry] = useState(user?.shippingAddress?.country || '');
+  const [profileSaving, setProfileSaving] = useState(false);
+  const [profileFeedback, setProfileFeedback] = useState({ type: '', text: '' });
+
+  useEffect(() => {
+    setProfileName(user?.name || '');
+    setShipAddress(user?.shippingAddress?.address || '');
+    setShipCity(user?.shippingAddress?.city || '');
+    setShipPostal(user?.shippingAddress?.postalCode || '');
+    setShipCountry(user?.shippingAddress?.country || '');
+  }, [user]);
+
+  useEffect(() => {
+    setProfileFeedback({ type: '', text: '' });
+  }, [user?.id]);
+
+  const savedAddr = user?.shippingAddress || {};
+  const isProfileDirty = Boolean(
+    user &&
+      (profileName.trim() !== (user?.name || '') ||
+        shipAddress.trim() !== (savedAddr.address || '') ||
+        shipCity.trim() !== (savedAddr.city || '') ||
+        shipPostal.trim() !== (savedAddr.postalCode || '') ||
+        shipCountry.trim() !== (savedAddr.country || ''))
+  );
+
+  const handleProfileSave = async (e) => {
+    e.preventDefault();
+    setProfileFeedback({ type: '', text: '' });
+    const trimmedName = profileName.trim();
+    if (!trimmedName) {
+      setProfileFeedback({ type: 'error', text: 'Full name is required.' });
+      return;
+    }
+
+    const anyAddr = [shipAddress, shipCity, shipPostal, shipCountry].some((v) => v.trim());
+    if (anyAddr && (!shipAddress.trim() || !shipCity.trim())) {
+      setProfileFeedback({
+        type: 'error',
+        text: 'Please provide both street address and city to save a shipping address.',
+      });
+      return;
+    }
+
+    setProfileSaving(true);
+    try {
+      await updateProfile({
+        name: trimmedName,
+        shippingAddress: anyAddr
+          ? {
+              address: shipAddress.trim(),
+              city: shipCity.trim(),
+              postalCode: shipPostal.trim(),
+              country: shipCountry.trim(),
+            }
+          : null,
+      });
+      setProfileFeedback({ type: 'success', text: 'Your client profile has been updated.' });
+    } catch (err) {
+      setProfileFeedback({ type: 'error', text: err.message || 'Unable to save profile.' });
+    } finally {
+      setProfileSaving(false);
+    }
+  };
 
   const loadOrders = useCallback(async () => {
     if (!user) {
@@ -278,24 +239,140 @@ export default function Account() {
             <div className="account-section-head">
               <h2 className="display-heading account-section-title">Client Profile</h2>
             </div>
-            <div className="profile-placeholder-card">
-              <div className="profile-meta-list">
-                <span className="eyebrow">Verified Account</span>
-                <h3 className="display-heading profile-meta-name">{user.name}</h3>
-                <p className="profile-meta-email">{user.email}</p>
+
+            <div className="profile-layout">
+              <div className="profile-summary-card">
+                <div className="profile-meta-list">
+                  <span className="eyebrow">
+                    {user.role === 'admin' ? 'Atelier Director' : 'Verified Member'}
+                  </span>
+                  <h3 className="display-heading profile-meta-name">{user.name}</h3>
+                  <p className="profile-meta-email">{user.email}</p>
+                  {(user.createdAt || user.created_at) && (
+                    <p className="profile-member-since">
+                      Member since {formatDate(user.createdAt || user.created_at)}
+                    </p>
+                  )}
+                </div>
+
+                <div className="profile-summary-actions">
+                  {user.role === 'admin' && (
+                    <Link to="/admin" className="btn btn-dark">
+                      <Shield size={14} /> Admin Studio
+                    </Link>
+                  )}
+                  <button type="button" className="btn btn-outline-dark" onClick={logout}>
+                    Sign Out
+                  </button>
+                </div>
               </div>
-              <div className="account-actions">
-                <button
-                  type="button"
-                  className="btn btn-dark"
-                  onClick={() => switchTab('orders')}
-                >
-                  View Orders ({orders.length})
-                </button>
-                <button type="button" className="btn btn-outline-dark" onClick={logout}>
-                  Sign Out
-                </button>
-              </div>
+
+              <form className="profile-form-card" onSubmit={handleProfileSave} noValidate>
+                <div className="profile-form-head">
+                  <span className="eyebrow">Personal Details & Dispatch</span>
+                  <h3 className="display-heading profile-form-title">Edit Identity</h3>
+                </div>
+
+                {profileFeedback.text && (
+                  <div
+                    role="status"
+                    className={`profile-feedback profile-feedback--${profileFeedback.type}`}
+                  >
+                    {profileFeedback.text}
+                  </div>
+                )}
+
+                <div className="field-group">
+                  <label htmlFor="prof-name">Full Name</label>
+                  <input
+                    id="prof-name"
+                    type="text"
+                    className="field-input"
+                    required
+                    value={profileName}
+                    onChange={(e) => setProfileName(e.target.value)}
+                    placeholder="Claire Laurent"
+                  />
+                </div>
+
+                <div className="field-group">
+                  <label htmlFor="prof-email">Email Address</label>
+                  <input
+                    id="prof-email"
+                    type="email"
+                    className="field-input field-input--readonly"
+                    value={user.email}
+                    disabled
+                    readOnly
+                  />
+                </div>
+
+                <div className="profile-address-divider">
+                  <span className="eyebrow">Saved Shipping Address (Optional)</span>
+                </div>
+
+                <div className="field-group">
+                  <label htmlFor="prof-addr">Street Address</label>
+                  <input
+                    id="prof-addr"
+                    type="text"
+                    className="field-input"
+                    value={shipAddress}
+                    onChange={(e) => setShipAddress(e.target.value)}
+                    placeholder="24 Rue Saint-Honoré"
+                  />
+                </div>
+
+                <div className="profile-form-row">
+                  <div className="field-group">
+                    <label htmlFor="prof-city">City</label>
+                    <input
+                      id="prof-city"
+                      type="text"
+                      className="field-input"
+                      value={shipCity}
+                      onChange={(e) => setShipCity(e.target.value)}
+                      placeholder="Paris"
+                    />
+                  </div>
+                  <div className="field-group">
+                    <label htmlFor="prof-postal">Postal Code</label>
+                    <input
+                      id="prof-postal"
+                      type="text"
+                      className="field-input"
+                      value={shipPostal}
+                      onChange={(e) => setShipPostal(e.target.value)}
+                      placeholder="75001"
+                    />
+                  </div>
+                </div>
+
+                <div className="field-group">
+                  <label htmlFor="prof-country">Country</label>
+                  <input
+                    id="prof-country"
+                    type="text"
+                    className="field-input"
+                    value={shipCountry}
+                    onChange={(e) => setShipCountry(e.target.value)}
+                    placeholder="France"
+                  />
+                </div>
+
+                <div className="profile-form-footer">
+                  <button
+                    type="submit"
+                    className="btn btn-dark"
+                    disabled={!isProfileDirty || profileSaving}
+                  >
+                    {profileSaving ? 'Saving...' : 'Save Changes'}
+                  </button>
+                  {isProfileDirty && (
+                    <span className="profile-dirty-hint">Unsaved changes</span>
+                  )}
+                </div>
+              </form>
             </div>
           </section>
         ) : (
@@ -339,7 +416,6 @@ export default function Account() {
                 {orders.map((order) => {
                   const isExpanded = expandedOrderId === order.id;
                   const items = Array.isArray(order?.items) ? order.items : [];
-                  const { steps, progressRatio } = buildTimelineSteps(order);
                   const badgeModifier =
                     order.status === 'Delivered'
                       ? 'order-stage-badge--delivered'
@@ -347,7 +423,6 @@ export default function Account() {
                       ? 'order-stage-badge--cancelled'
                       : '';
                   const shipAddr = order?.shippingAddress;
-                  const safeTrackingLink = isSafeHttpUrl(order?.trackingUrl);
 
                   return (
                     <article key={order.id} className="order-card">
@@ -422,82 +497,7 @@ export default function Account() {
                           role="region"
                           aria-label={`Tracking timeline for ${order.orderNumber}`}
                         >
-                          {(order.courier || order.trackingNumber || order.estimatedDelivery || safeTrackingLink) && (
-                            <div className="tracking-courier-bar">
-                              <div className="tracking-courier-meta">
-                                {order.courier && (
-                                  <span>
-                                    Courier: <strong>{order.courier}</strong>
-                                  </span>
-                                )}
-                                {order.trackingNumber && (
-                                  <span>
-                                    Tracking #: <strong>{order.trackingNumber}</strong>
-                                  </span>
-                                )}
-                                {order.estimatedDelivery && (
-                                  <span>
-                                    Estimated delivery: <strong>{formatDate(order.estimatedDelivery)}</strong>
-                                  </span>
-                                )}
-                              </div>
-                              {safeTrackingLink && (
-                                <a
-                                  href={order.trackingUrl}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="tracking-courier-link"
-                                >
-                                  Track with courier <ExternalLink size={12} />
-                                </a>
-                              )}
-                            </div>
-                          )}
-
-                          <div
-                            className="timeline-wrap"
-                            style={{
-                              '--progress-ratio': progressRatio,
-                              '--stage-count': steps.length,
-                            }}
-                          >
-                            <div className="timeline-track-bg" aria-hidden="true">
-                              <div className="timeline-track-fill" />
-                            </div>
-                            <ol className="timeline-list">
-                              {steps.map((step) => (
-                                <li
-                                  key={step.stage}
-                                  className={`timeline-step timeline-step--${step.state}`}
-                                >
-                                  <span
-                                    className={`timeline-dot timeline-dot--${step.state}`}
-                                    aria-hidden="true"
-                                  >
-                                    {step.state === 'completed' && <Check size={13} strokeWidth={2.4} />}
-                                    {step.state === 'cancelled' && <X size={13} strokeWidth={2.4} />}
-                                  </span>
-                                  <div className="timeline-step-body">
-                                    <span className="sr-only">{step.statusText}: </span>
-                                    <span className="timeline-stage-name">{step.stage}</span>
-                                    {step.event?.createdAt && step.state !== 'upcoming' && (
-                                      <span className="timeline-step-time">
-                                        {formatDateTime(step.event.createdAt)}
-                                      </span>
-                                    )}
-                                    {step.event?.location && step.state !== 'upcoming' && (
-                                      <span className="timeline-step-location">
-                                        {step.event.location}
-                                      </span>
-                                    )}
-                                    {step.event?.note && step.state !== 'upcoming' && (
-                                      <span className="timeline-step-note">{step.event.note}</span>
-                                    )}
-                                  </div>
-                                </li>
-                              ))}
-                            </ol>
-                          </div>
+                          <OrderTimeline order={order} />
                         </div>
                       )}
                     </article>
