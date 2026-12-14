@@ -8,7 +8,9 @@
     "server": "node server/index.js",
     "client": "vite",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "catalog:update": "node server/update-catalog.js",
+    "catalog:check": "node scripts/check-catalog.mjs"
   },
   "dependencies": {
     "cors": "^2.8.5",
@@ -21,6 +23,7 @@
   "devDependencies": {
     "@vitejs/plugin-react": "^4.3.4",
     "concurrently": "^9.1.2",
+    "sharp": "^0.35.6",
     "vite": "^6.0.11"
   },
   "engines": {

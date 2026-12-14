@@ -156,7 +156,7 @@ export default function ProductDetail() {
                 onClick={() => setActiveImage(img)}
                 aria-label={`View angle ${i + 1}`}
               >
-                <img src={img} alt={`${product.name} ${i + 1}`} />
+                <img src={img} alt={`${product.name} — view ${i + 1}`} width={1000} height={1250} />
               </button>
             ))}
           </div>
@@ -166,6 +166,8 @@ export default function ProductDetail() {
               ref={mainImgRef}
               src={activeImage || product.image}
               alt={product.name}
+              width={1000}
+              height={1250}
               className="pdp-main-img pdp-main-img--fade"
             />
           </div>

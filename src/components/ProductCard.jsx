@@ -73,6 +73,8 @@ export default function ProductCard({ product }) {
             ref={primaryImgRef}
             src={product.image}
             alt={product.name}
+            width={1000}
+            height={1250}
             loading="lazy"
             className="product-img-primary"
           />
@@ -80,6 +82,8 @@ export default function ProductCard({ product }) {
             <img
               src={product.hoverImage}
               alt={`${product.name} alternate view`}
+              width={1000}
+              height={1250}
               loading="lazy"
               className="product-img-secondary"
             />

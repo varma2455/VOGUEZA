@@ -1,0 +1,45 @@
+# VOGUEZA Image Credits
+
+All photography used in VOGUEZA is free for commercial use without mandatory attribution under the [Pexels License](https://www.pexels.com/license/).
+No watermarked or third-party branded images are used.
+
+| Item / Category Slug | File Name | Role | Source Page URL | Photographer | Licence |
+| --- | --- | --- | --- | --- | --- |
+| `atelier-double-breasted-wool-trench` | `/images/products/atelier-double-breasted-wool-trench-1.webp` | main | https://www.pexels.com/photo/woman-wearing-black-trench-coat-8360786/ | cottonbro studio | Pexels License |
+| `atelier-double-breasted-wool-trench` | `/images/products/atelier-double-breasted-wool-trench-2.webp` | hover | https://www.pexels.com/photo/a-beautiful-woman-in-black-trench-coat-8360920/ | cottonbro studio | Pexels License |
+| `atelier-double-breasted-wool-trench` | `/images/products/atelier-double-breasted-wool-trench-3.webp` | gallery | https://www.pexels.com/photo/8360922/ | cottonbro studio | Pexels License |
+| `maison-noir-sculpted-silk-slip-dress` | `/images/products/maison-noir-sculpted-silk-slip-dress-1.webp` | main | https://www.pexels.com/photo/a-woman-in-a-white-silk-slip-dress-20364770/ | Pexels Contributor (ID 20364770) | Pexels License |
+| `maison-noir-sculpted-silk-slip-dress` | `/images/products/maison-noir-sculpted-silk-slip-dress-2.webp` | hover | https://www.pexels.com/photo/the-model-is-wearing-a-white-slip-dress-20364786/ | Pexels Contributor (ID 20364786) | Pexels License |
+| `maison-noir-sculpted-silk-slip-dress` | `/images/products/maison-noir-sculpted-silk-slip-dress-3.webp` | gallery | https://www.pexels.com/photo/the-silk-slip-dress-is-made-from-a-satin-material-20364783/ | Pexels Contributor (ID 20364783) | Pexels License |
+| `studio-ko-architectural-blazer-ivory` | `/images/products/studio-ko-architectural-blazer-ivory-1.webp` | main | https://www.pexels.com/photo/woman-wearing-beige-blazer-in-studio-23531829/ | Matheus Rodrigues | Pexels License |
+| `studio-ko-architectural-blazer-ivory` | `/images/products/studio-ko-architectural-blazer-ivory-2.webp` | hover | https://www.pexels.com/photo/23531831/ | Matheus Rodrigues | Pexels License |
+| `studio-ko-architectural-blazer-ivory` | `/images/products/studio-ko-architectural-blazer-ivory-3.webp` | gallery | https://www.pexels.com/photo/23531836/ | Matheus Rodrigues | Pexels License |
+| `vogueza-monolith-leather-tote` | `/images/products/vogueza-monolith-leather-tote-1.webp` | main | https://www.pexels.com/photo/a-woman-wearing-black-heels-and-holding-a-bag-27035625/ | José Martin Segura Benites | Pexels License |
+| `vogueza-monolith-leather-tote` | `/images/products/vogueza-monolith-leather-tote-2.webp` | hover | https://www.pexels.com/photo/leather-bag-in-black-and-white-26736144/ | José Martin Segura Benites | Pexels License |
+| `vogueza-monolith-leather-tote` | `/images/products/vogueza-monolith-leather-tote-3.webp` | gallery | https://www.pexels.com/photo/a-black-leather-handbag-6167276/ | Vie Studio | Pexels License |
+| `vogueza-pointed-calfskin-slingback` | `/images/products/vogueza-pointed-calfskin-slingback-1.webp` | main | https://www.pexels.com/photo/a-woman-s-hand-holding-a-pair-of-black-heels-27204266/ | José Martin Segura Benites | Pexels License |
+| `vogueza-pointed-calfskin-slingback` | `/images/products/vogueza-pointed-calfskin-slingback-2.webp` | hover | https://www.pexels.com/photo/a-pair-of-black-high-heeled-pumps-on-a-white-background-27204296/ | José Martin Segura Benites | Pexels License |
+| `vogueza-pointed-calfskin-slingback` | `/images/products/vogueza-pointed-calfskin-slingback-3.webp` | gallery | https://www.pexels.com/photo/high-heels-on-and-near-woman-legs-27204278/ | José Martin Segura Benites | Pexels License |
+| `solaris-draped-evening-gown-noir` | `/images/products/solaris-draped-evening-gown-noir-1.webp` | main | https://www.pexels.com/photo/woman-in-black-long-sleeve-dress-with-arm-raised-13715553/ | CENGIZ AKTURK | Pexels License |
+| `solaris-draped-evening-gown-noir` | `/images/products/solaris-draped-evening-gown-noir-2.webp` | hover | https://www.pexels.com/photo/woman-in-black-evening-dress-posing-in-white-studio-13715552/ | CENGIZ AKTURK | Pexels License |
+| `solaris-draped-evening-gown-noir` | `/images/products/solaris-draped-evening-gown-noir-3.webp` | gallery | https://www.pexels.com/photo/woman-posing-in-designer-dress-in-studio-13364876/ | CENGIZ AKTURK | Pexels License |
+| `studio-ko-pleated-wide-trouser` | `/images/products/studio-ko-pleated-wide-trouser-1.webp` | main | https://www.pexels.com/photo/model-in-beige-longline-blazer-and-wide-leg-pants-18173600/ | Criativa Pix Fotografia | Pexels License |
+| `studio-ko-pleated-wide-trouser` | `/images/products/studio-ko-pleated-wide-trouser-2.webp` | hover | https://www.pexels.com/photo/crouching-woman-in-beige-blazer-and-palazzo-pants-18173602/ | Criativa Pix Fotografia | Pexels License |
+| `studio-ko-pleated-wide-trouser` | `/images/products/studio-ko-pleated-wide-trouser-3.webp` | gallery | https://www.pexels.com/photo/fashionable-woman-in-beige-outfit-with-shadow-play-36100701/ | Letícia Alvares | Pexels License |
+| `atelier-cashmere-ribbed-turtleneck` | `/images/products/atelier-cashmere-ribbed-turtleneck-1.webp` | main | https://www.pexels.com/photo/a-woman-in-beige-sweater-7760243/ | Pexels Contributor (ID 7760243) | Pexels License |
+| `atelier-cashmere-ribbed-turtleneck` | `/images/products/atelier-cashmere-ribbed-turtleneck-2.webp` | hover | https://www.pexels.com/photo/a-woman-in-beige-knit-sweater-7760239/ | Pexels Contributor (ID 7760239) | Pexels License |
+| `atelier-cashmere-ribbed-turtleneck` | `/images/products/atelier-cashmere-ribbed-turtleneck-3.webp` | gallery | https://www.pexels.com/photo/a-woman-wearing-a-beige-knitted-sweater-7760234/ | Pexels Contributor (ID 7760234) | Pexels License |
+| `maison-noir-pleated-satin-midi-skirt` | `/images/products/maison-noir-pleated-satin-midi-skirt-1.webp` | main | https://www.pexels.com/photo/woman-in-beige-top-and-white-skirt-standing-5393769/ | Katrin Bolovtsova | Pexels License |
+| `maison-noir-pleated-satin-midi-skirt` | `/images/products/maison-noir-pleated-satin-midi-skirt-2.webp` | hover | https://www.pexels.com/photo/fashionable-woman-in-stylish-skirt-outdoors-28497015/ | Sofi Polishchuk | Pexels License |
+| `maison-noir-pleated-satin-midi-skirt` | `/images/products/maison-noir-pleated-satin-midi-skirt-3.webp` | gallery | https://www.pexels.com/photo/smiling-model-in-a-black-jacket-and-white-pleated-skirt-26425546/ | Hi.ann_ | Pexels License |
+| `vogueza-selvedge-wide-denim` | `/images/products/vogueza-selvedge-wide-denim-1.webp` | main | https://www.pexels.com/photo/woman-in-jeans-22223082/ | Waldir Evora | Pexels License |
+| `vogueza-selvedge-wide-denim` | `/images/products/vogueza-selvedge-wide-denim-2.webp` | hover | https://www.pexels.com/photo/woman-in-white-shirt-and-blue-denim-jeans-4869822/ | Pexels Contributor (ID 4869822) | Pexels License |
+| `vogueza-selvedge-wide-denim` | `/images/products/vogueza-selvedge-wide-denim-3.webp` | gallery | https://www.pexels.com/photo/woman-in-white-dress-shirt-and-blue-denim-jeans-sitting-on-wooden-floor-4513366/ | Vlad Chețan | Pexels License |
+| `solaris-sculpted-vermeil-hoop-earrings` | `/images/products/solaris-sculpted-vermeil-hoop-earrings-1.webp` | main | https://www.pexels.com/photo/gold-earrings-on-white-surface-12194347/ | Melike B. | Pexels License |
+| `solaris-sculpted-vermeil-hoop-earrings` | `/images/products/solaris-sculpted-vermeil-hoop-earrings-2.webp` | hover | https://www.pexels.com/photo/close-up-shot-of-gold-earrings-on-white-surface-12194348/ | Melike B. | Pexels License |
+| `solaris-sculpted-vermeil-hoop-earrings` | `/images/products/solaris-sculpted-vermeil-hoop-earrings-3.webp` | gallery | https://www.pexels.com/photo/brunette-woman-wearing-gold-earring-15743946/ | Pexels Contributor (ID 15743946) | Pexels License |
+| `vogueza-mulberry-silk-scarf` | `/images/products/vogueza-mulberry-silk-scarf-1.webp` | main | https://www.pexels.com/photo/colorful-silk-scarf-on-white-shirt-36455711/ | Đậu Photograph | Pexels License |
+| `vogueza-mulberry-silk-scarf` | `/images/products/vogueza-mulberry-silk-scarf-2.webp` | hover | https://www.pexels.com/photo/beautiful-brunette-woman-in-pink-scarf-and-black-dress-19993067/ | Camviu Studio | Pexels License |
+| `vogueza-mulberry-silk-scarf` | `/images/products/vogueza-mulberry-silk-scarf-3.webp` | gallery | https://www.pexels.com/photo/photo-of-woman-wearing-pink-silk-bandana-3204622/ | Bella Zhong | Pexels License |
+| `category-women` | `/images/categories/women-1.webp` | category-tile | https://www.pexels.com/photo/model-in-gray-wool-coat-and-palazzo-pants-on-the-steps-of-the-building-19099691/ | Jay Randhawa | Pexels License |
+| `category-women` | `/images/categories/women-2.webp` | category-editorial | https://www.pexels.com/photo/grayscale-photo-of-a-beautiful-woman-wearing-a-coat-10512932/ | Pexels Contributor (ID 10512932) | Pexels License |
